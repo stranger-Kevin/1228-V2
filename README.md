@@ -1,1 +1,132 @@
-"# 1228-V2" 
+# 🏙️ 臺北市住宅交易行情與生活機能分析系統
+
+本專案為一套整合 **自動化資料工程（ETL）**、**雙資料庫高可用備援架構（HA Failover）**、**RESTful API 後端** 與 **AI 數據分析顧問** 的全端不動產分析平台。
+
+系統聚焦於臺北市三大核心行政區——**大安區、中山區、內湖區**（2023–2026 年交易資料），透過多維度數據交叉比對「房價單價趨勢」與「區域生活機能（捷運、學校、公園綠地、人口）」，協助購屋族與分析師快速掌握市場行情。
+
+---
+
+## 🛠️ 核心技術棧（Tech Stack）
+
+| 系統層級 | 採用技術 / 套件 | 用途說明 |
+| :--- | :--- | :--- |
+| **前端介面與視覺化** | `Streamlit`, `Plotly` | 打造雙分頁互動式儀表板與 AI 房市顧問聊天室 |
+| **生成式 AI 引擎** | `google-genai` (Gemini API) | 結合即時資料庫上下文注入（Context Injection）與模型自動降級機制 |
+| **後端 API 框架** | `FastAPI`, `Uvicorn`, `Pydantic` | 提供高效能 RESTful API、強型別資料驗證與自動生成 Swagger 文件 |
+| **資料庫與高可用架構** | `PostgreSQL`, `SQLAlchemy`, `GCP Cloud SQL` | 本機主資料庫搭配雲端備援資料庫，實作自動故障轉移（Failover） |
+| **資料工程（ETL）** | `Pandas`, `Requests`, `Zipfile` | 自動化擷取政府開放資料（Data.Taipei / TDX）與清洗內政部實價登錄 |
+
+---
+
+## 📂 專案目錄結構
+
+```text
+1228-V2/
+├── backend/                     # FastAPI 後端與資料管線核心
+│   ├── main.py                  # FastAPI 應用程式進入點、CORS 與路由掛載
+│   ├── app/
+│   │   ├── controllers/
+│   │   │   └── house_controller.py  # 請求協調與回應格式封裝
+│   │   ├── models/
+│   │   │   ├── database.py          # 雙 DB 引擎初始化與 Failover 查詢機制
+│   │   │   └── house_model.py       # Pydantic 資料模型與行政區 Enum 驗證
+│   │   ├── routes/
+│   │   │   └── house_routes.py      # /house/* API 端點定義
+│   │   └── services/
+│   │       └── house_service.py     # SQL 聚合查詢與多表 CTE 關聯邏輯
+│   ├── etl/
+│   │   ├── scrapers/                # 外部開放資料爬蟲模組
+│   │   │   ├── fetch_gov_data.py    # 抓取各行政區人口統計資料
+│   │   │   ├── fetch_schools.py     # 抓取各級學校分布資料
+│   │   │   ├── fetch_facilities.py  # 抓取公園、體育場、廣場等公共設施
+│   │   │   └── fetch_tdx_mrt.py     # 串接 TDX 平台取得捷運站點數據
+│   │   └── transformers/
+│   │       └── clean_pipeline.py    # 實價登錄解壓縮、住宅過濾、單位換算與入庫
+│   └── jobs/
+│       ├── db_backup_sync.py        # 本機 Primary DB 同步備份至 GCP Cloud SQL
+│       └── etl_scheduler.py         # 完整 ETL 與備援同步一鍵排程管線
+├── frontend/                    # Streamlit 前端應用程式
+│   ├── app.py                   # 前端主程式（支援一鍵背景拉起 FastAPI 後端）
+│   ├── components/
+│   │   ├── charts.py            # 五大 Plotly 互動式統計圖表與明細表
+│   │   └── chat_ui.py           # BYOK 金鑰管理與 Gemini AI 房市顧問介面
+│   └── services/
+│       └── api_client.py        # 封裝後端 API 呼叫與 AI 上下文摘要組裝
+├── .gitignore                   # Git 版本控制忽略清單（排除 .env、.venv 與原始大檔）
+├── README.md                    # 專案說明文件
+└── requirements.txt             # 專案相依套件清單
+```
+
+---
+
+## 🔄 系統資料流與互動流程
+
+### 1. 資料流向：從外部爬取到雙資料庫備援
+```mermaid
+flowchart LR
+    A["1. 資料來源<br/>實價登錄 + 政府開放資料"] --> B["2. ETL 清洗入庫<br/>(etl_scheduler.py)"]
+    B --> C[("3. 本機主資料庫<br/>PostgreSQL")]
+    C -- "自動備份同步" --> D[("4. 雲端備援庫<br/>GCP Cloud SQL")]
+    C & D --> E["5. FastAPI 後端<br/>(異常自動切換備援)"]
+```
+
+### 2. 使用者互動：看圖表與問 AI 顧問
+```mermaid
+flowchart TD
+    User(["👤 使用者開啟 Streamlit 網頁"]) --> Choice{"選擇功能分頁"}
+    
+    Choice -- "📊 數據儀表板" --> API1["呼叫 FastAPI 取得統計數據"]
+    API1 --> Chart["渲染 5 組房價與生活機能圖表"]
+    
+    Choice -- "💬 AI 房市顧問" --> Key["輸入個人 Gemini API Key"]
+    Key --> API2["自動抓取最新房價當作參考背景"]
+    API2 --> AI["Gemini AI 依據真實數據回答問題"]
+```
+
+---
+
+## ✨ 專案技術亮點
+
+### 1. 雙資料庫高可用性故障轉移（High Availability Failover）
+在 `backend/app/models/database.py` 中實作了 `execute_query_with_failover()` 查詢引擎：
+- **連線健康檢查**：啟用 `pool_pre_ping=True` 預先檢測連線池狀態，並設定嚴格的連線超時（主庫 `3 秒`、備援庫 `5 秒`）。
+- **無縫容錯切換**：當本機主 PostgreSQL 發生斷線或維護異常時，系統會自動捕獲 `SQLAlchemyError` 並無縫切換至 **GCP Cloud SQL 雲端備援資料庫**，確保前端服務不中斷。
+- **完整備援同步**：透過 `jobs/db_backup_sync.py` 定期將 8 張核心資料表（包含原始明細與聚合總表）全量同步至雲端。
+
+### 2. AI 房市顧問：BYOK 與防幻覺機制（Context Injection）
+在 `frontend/components/chat_ui.py` 中設計了兼顧安全性、成本控制與準確度的 AI 架構：
+- **BYOK（Bring Your Own Key）隱私設計**：使用者在網頁端輸入自己的 Google Gemini API Key，金鑰僅暫存於瀏覽器的 `st.session_state` 中，絕不寫入後端伺服器或資料庫。
+- **即時數據注入（杜絕模型幻覺）**：每次發問前，系統會動態呼叫 `fetch_house_context()` 擷取最新的三區價格統計、生活機能指標及近 18 筆（三區各 6 個月）成交趨勢，寫入 `system_instruction`，強制 LLM 必須引用真實數據作答。
+- **動態模型探索與容錯降級**：自動透過 `client.models.list()` 篩選可用且支援 `generateContent` 的 `Gemini Flash` 模型清單，若單一模型遇到速率限制或異常，會自動輪詢下一個可用模型。
+
+### 3. 嚴謹的實價登錄 ETL 清洗邏輯
+在 `backend/etl/transformers/clean_pipeline.py` 中針對內政部實價登錄資料進行標準化處理：
+- **交易標的純化**：過濾掉純「土地」與單獨「車位」交易，並篩選 `主要用途` 包含「住」字樣之案件，避免商辦或車位拉低住宅單價。
+- **曆法與單位換算**：自動將民國年格式（如 `1130512`）轉換為標準西元日期與 `YYYY-MM` 交易年月；將平方公尺乘以 `0.3025` 換算為「坪」，並以案件 `編號` 進行去重（Deduplication）。
+
+### 4. 一鍵啟動開發體驗（One-Click Launch）
+在 `frontend/app.py` 內建 `subprocess` 生命週期管理：直接執行 `python frontend/app.py` 即可自動在背景啟動 FastAPI 伺服器、開啟 `/docs` 互動式 API 文件，並拉起 Streamlit 網頁介面；關閉前端時亦會自動回收後端進程。
+
+---
+
+## 🗄️ 資料庫資料表設計（PostgreSQL）
+
+| 資料表名稱 | 來源腳本 | 內容說明 |
+| :--- | :--- | :--- |
+| `taipei_house_2023_2026_clean` | `clean_pipeline.py` | 2023–2026 年大安、中山、內湖區清洗後住宅交易明細主表 |
+| `district_population_2023_2026` | `fetch_gov_data.py` | 各行政區歷年各月份總人口數統計表 |
+| `district_schools_summary` | `fetch_schools.py` | 三行政區各級學校數量統計總表（另存 `*_detail` 明細表） |
+| `district_facilities_summary` | `fetch_facilities.py` | 三行政區公園綠地、體育場、廣場等公設數量與面積總表（另存 `*_detail` 明細表） |
+| `district_transport_summary` | `fetch_tdx_mrt.py` | 三行政區捷運站點數量統計總表（另存 `*_stations` 站點明細表） |
+
+---
+
+## 🔌 後端 API 端點規格（FastAPI）
+
+後端服務預設運行於 `http://127.0.0.1:8000`，完整互動文件可於 `/docs` 檢視：
+
+| HTTP 方法 | 端點路徑 | 查詢參數 | 功能說明 |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/` | 無 | 系統健康檢查（Health Check） |
+| `GET` | `/house/price` | `district`（選填：大安區 / 中山區 / 內湖區） | 查詢各區住宅總交易筆數、平均每坪單價（萬元）與平均總價（萬元） |
+| `GET
