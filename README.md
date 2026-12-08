@@ -129,4 +129,21 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | 無 | 系統健康檢查（Health Check） |
 | `GET` | `/house/price` | `district`（選填：大安區 / 中山區 / 內湖區） | 查詢各區住宅總交易筆數、平均每坪單價（萬元）與平均總價（萬元） |
-| `GET
+| `GET` | `/house/trend` | `district`（選填：大安區 / 中山區 / 內湖區） | 查詢 2023–2026 年各行政區歷月房價單價與交易量走勢 |
+| `GET` | `/house/living-function` | `district`（選填：大安區 / 中山區 / 內湖區） | 查詢各區生活機能指標（捷運站數、學校數、公園綠地面積與人口統計） |
+| `GET` | `/house/transactions` | `district`（選填）、`limit`（預設 50） | 查詢清洗後的住宅交易明細清單（含交易年月、總價、坪數、單價與樓層） |
+
+
+# 1. 建立並啟動虛擬環境
+python -m venv .venv
+.venv\Scripts\activate      # Windows
+# source .venv/bin/activate # Mac/Linux
+
+# 2. 安裝相同套件環境
+pip install -r requirements.txt
+
+# 3. 複製環境變數範本並填入連線資訊
+cp .env.example .env
+
+# 4. 一鍵啟動後端與前端
+python frontend/app.py
