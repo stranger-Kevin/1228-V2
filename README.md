@@ -140,7 +140,7 @@ flowchart TD
 請先確認已接受 GitHub 協作者邀請，並切換到對應的專屬分支進行開發（請勿直接推送至 `main`）：
 
 ```bash
-git clone [https://github.com/stranger-Kevin/1228-V2.git](https://github.com/stranger-Kevin/1228-V2.git)
+git clone https://github.com/stranger-Kevin/1228-V2.
 cd 1228-V2
 
 # Ruby 請執行：
