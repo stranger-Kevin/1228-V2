@@ -151,7 +151,7 @@ git checkout dev-kenny
 
 
 # 建立虛擬環境
-python -m venv .venv
+python -3.12 -m venv .venv
 
 # 啟動虛擬環境
 .venv\Scripts\activate      # Windows
