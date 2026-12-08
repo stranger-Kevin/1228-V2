@@ -134,16 +134,38 @@ flowchart TD
 | `GET` | `/house/transactions` | `district`（選填）、`limit`（預設 50） | 查詢清洗後的住宅交易明細清單（含交易年月、總價、坪數、單價與樓層） |
 
 
-# 1. 建立並啟動虛擬環境
-python -m venv .venv
-.venv\Scripts\activate      # Windows
-# source .venv/bin/activate # Mac/Linux
+## 🚀 團隊協作與快速啟動指南
 
-# 2. 安裝相同套件環境
+### 1. 下載專案並切換至個人開發分支
+請先確認已接受 GitHub 協作者邀請，並切換到對應的專屬分支進行開發（請勿直接推送至 `main`）：
+
+```bash
+git clone [https://github.com/stranger-Kevin/1228-V2.git](https://github.com/stranger-Kevin/1228-V2.git)
+cd 1228-V2
+
+# Ruby 請執行：
+git checkout dev-ruby
+
+# Kenny 請執行：
+git checkout dev-kenny
+
+
+# 建立虛擬環境
+python -m venv .venv
+
+# 啟動虛擬環境
+.venv\Scripts\activate      # Windows
+# source .venv/bin/activate # Mac / Linux
+
+# 安裝專案相依套件
 pip install -r requirements.txt
 
-# 3. 複製環境變數範本並填入連線資訊
+
+# 複製環境變數範本並填入本機 PostgreSQL / GCP Cloud SQL / TDX 連線資訊
 cp .env.example .env
 
-# 4. 一鍵啟動後端與前端
+# （首次執行）執行 ETL 管線清洗實價登錄與開放資料並寫入資料庫
+python backend/jobs/etl_scheduler.py
+
+#開啟dashboard
 python frontend/app.py
