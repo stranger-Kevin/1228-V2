@@ -175,3 +175,120 @@ python backend/jobs/etl_scheduler.py
 python frontend/app.py
 ```
 
+---
+
+## 👶 嬰兒版：git clone 後每一步（PowerShell）
+
+> 假設工具齊全：Git、Python 3.12 已安裝。以下全部在 PowerShell 執行，一步一個指令區塊；每步先看「看到這樣才算對」，不對就停，不要往下跑。
+
+### 第 1 步：clone 並切 dev-kevin 分支
+
+```powershell
+git clone https://github.com/stranger-Kevin/1228-V2.git
+cd 1228-V2
+git checkout dev-kevin
+```
+
+✅ 看到這樣才算對：最後一行顯示 `Switched to branch 'dev-kevin'`，或 `Already on 'dev-kevin'`。
+❌ 不對就停：出現 `not found` 或權限錯誤，先確認 GitHub 協作者邀請已接受。
+
+### 第 2 步：確認人在專案目錄
+
+```powershell
+Get-ChildItem
+```
+
+✅ 看到這樣才算對：清單裡有 `backend`、`frontend`、`README.md`、`requirements.txt`。
+❌ 不對就停：沒有這些，先 `cd` 進 `1228-V2` 目錄再重看。
+
+### 第 3 步：建 Python 3.12 虛擬環境並啟用
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+✅ 看到這樣才算對：PowerShell 提示字元最前面出現 `(.venv)`。
+❌ 不對就停：若出現「因為這個系統上已停用指令碼執行」之類的執行原則錯誤，先執行下面這行，再重跑啟用指令：
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+### 第 4 步：裝套件（11 項版）
+
+```powershell
+pip install -r requirements.txt
+```
+
+✅ 看到這樣才算對：最後顯示 `Successfully installed`，且沒有紅色 `ERROR`。
+❌ 不對就停：出現 `ERROR` 先截圖，不要繼續；常見原因是 Python 不是 3.12 或網路擋住。
+
+### 第 5 步：建立 backend/.env 並填值
+
+```powershell
+Copy-Item backend\.env.example backend\.env
+notepad backend\.env
+```
+
+在記事本裡照變數名填值，填完存檔關閉：
+
+- 主資料庫（學校本機 PostgreSQL）：填 `DB_URL`，或分開填 `DB_HOST`、`DB_NAME`、`DB_USER`、`DB_PASSWORD`（`DB_PORT` 不填預設 5432）。二選一，不要兩種都填。
+- 備援資料庫（GCP Cloud SQL）：填 `BACKUP_DB_URL`，或分開填 `BACKUP_DB_HOST`、`BACKUP_DB_NAME`、`BACKUP_DB_USER`、`BACKUP_DB_PASSWORD`。二選一。
+- TDX：填 `TDX_CLIENT_ID` 與 `TDX_CLIENT_SECRET`。
+
+✅ 看到這樣才算對：`backend` 資料夾裡有 `.env` 檔案，且主庫、備援、TDX 三組都已填。
+❌ 不對就停：`.env` 放在專案根目錄是錯的，程式固定讀 `backend\.env`。沒填資料庫連線，後端連健康檢查都起不來。
+
+### 第 6 步：確認資料已入庫
+
+先開瀏覽器或用下面指令打 API 前，先確認資料庫裡有表。若學校主庫已入庫，這步用 psql 查筆數（帳號、資料庫名換成你的）：
+
+```powershell
+psql -U 你的帳號 -d 你的資料庫名 -c "SELECT count(*) FROM taipei_house_2023_2026_clean;"
+```
+
+✅ 看到這樣才算對：回傳筆數大於 0。
+❌ 不對就停：表不存在或筆數 0，代表還沒入庫。首次入庫要跑 ETL（會依序抓人口、學校、公設、捷運、清洗實價登錄並同步備援，任一支失敗整條中斷）：
+
+```powershell
+python backend/jobs/etl_scheduler.py
+```
+
+跑完再重查筆數；若學校主庫本來就有資料，不要重跑全管線。
+
+### 第 7 步：一鍵啟動
+
+```powershell
+python frontend/app.py
+```
+
+✅ 看到這樣才算對：PowerShell 依序印出「正在背景啟動 FastAPI 後端伺服器…」「正在開啟 FastAPI 互動文件 (http://127.0.0.1:8000/docs)…」「正在啟動 Streamlit 儀表板並自動開啟瀏覽器…」；瀏覽器自動開 `/docs` 分頁，Streamlit 儀表板在 `http://localhost:8501` 開啟。
+❌ 不對就停：瀏覽器開了但沒資料，先看第 9 步常見卡住，不要重複啟動。
+
+### 第 8 步：驗證三支 API 與儀表板
+
+瀏覽器逐一開下面四個網址：
+
+```text
+http://127.0.0.1:8000/
+http://127.0.0.1:8000/house/price
+http://127.0.0.1:8000/house/trend
+http://127.0.0.1:8000/house/area
+```
+
+✅ 看到這樣才算對：`/` 回 `{"status":"ok",...}`；三支 API 都回 JSON 資料（不是 503）；Streamlit 儀表板「📊 數據圖表儀表板」分頁有圖。
+❌ 不對就停：API 回 503 是資料庫連不上或表不存在，回去檢查第 5、6 步。
+
+### 第 9 步：常見卡住
+
+- **8000 被佔**：一鍵啟動失敗但不報錯、看起來像開了但沒資料。先查誰佔用，關掉舊的後端再重跑第 7 步：
+
+```powershell
+Get-NetTCPConnection -LocalPort 8000 -State Listen
+```
+
+- **.env 放錯位置**：放在根目錄沒用，必須是 `backend\.env`。
+- **沒填 DB 連線**：後端直接啟動失敗，連 `GET /` 都起不來，先補第 5 步。
+- **GCP 白名單**：主庫連不上切備援時，若 GCP Cloud SQL 沒放行目前網路 IP，備援也連不上，API 回 503。先到 GCP 主控台把目前 IP 加入授權網路。
+- **停掉服務**：在跑著的 PowerShell 按 `Ctrl+C`，Streamlit 關閉時會一併回收背景 FastAPI。
