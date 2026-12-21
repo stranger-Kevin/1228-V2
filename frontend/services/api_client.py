@@ -24,6 +24,21 @@ def get_house_area() -> dict:
     return res.json()
 
 
+def get_house_stations(params: dict | None = None) -> dict:
+    """取得捷運／公車站點經緯度（地圖標點）"""
+    res = requests.get(f"{API_BASE}/house/stations", params=params or {}, timeout=10)
+    res.raise_for_status()
+    return res.json()
+
+
+def get_house_transactions(params: dict | None = None) -> dict:
+    """明細查詢：條件任選組合，後端分頁回傳"""
+    clean = {k: v for k, v in (params or {}).items() if v is not None}
+    res = requests.get(f"{API_BASE}/house/transactions", params=clean, timeout=10)
+    res.raise_for_status()
+    return res.json()
+
+
 def fetch_house_context() -> str:
     """彙整即時 API 數據，提供給 AI 房市顧問作為回答依據"""
     try:

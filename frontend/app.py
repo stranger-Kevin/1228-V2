@@ -7,6 +7,8 @@ import requests
 import streamlit as st
 from components.charts import render_dashboard
 from components.chat_ui import render_chat_advisor
+from components.map_view import render_map
+from components.transactions import render_transactions
 from services.api_client import API_BASE
 
 FRONTEND_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -41,10 +43,18 @@ def render_app():
         st.session_state.api_started = True
 
     # ================= 同頁面內切換欄位標籤 =================
-    tab_dashboard, tab_chat = st.tabs(["📊 數據圖表儀表板", "💬 AI 房市顧問聊天"])
+    tab_dashboard, tab_map, tab_tx, tab_chat = st.tabs(
+        ["📊 數據圖表儀表板", "🗺️ 地圖", "🔍 明細查詢", "💬 AI 房市顧問聊天"]
+    )
 
     with tab_dashboard:
         render_dashboard()
+
+    with tab_map:
+        render_map()
+
+    with tab_tx:
+        render_transactions()
 
     with tab_chat:
         render_chat_advisor()
