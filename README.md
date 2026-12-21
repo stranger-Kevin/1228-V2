@@ -2,7 +2,7 @@
 
 本專案為一套整合 **自動化資料工程（ETL）**、**雙資料庫高可用備援架構（HA Failover）**、**RESTful API 後端** 與 **AI 數據分析顧問** 的全端不動產分析平台。
 
-系統聚焦於臺北市三大核心行政區——**大安區、中山區、內湖區**（2023–2026 年交易資料），透過多維度數據交叉比對「房價單價趨勢」與「區域生活機能（捷運、學校、公園綠地、人口）」，協助購屋族與分析師快速掌握市場行情。
+系統聚焦於臺北市三大核心行政區——**大安區、中山區、內湖區**（2023–2026 年交易資料），透過多維度數據交叉比對「房價單價趨勢」與「區域生活機能（捷運、學校、公共設施、人口）」，協助購屋族與分析師快速掌握市場行情。
 
 ---
 
@@ -23,8 +23,8 @@
 ```text
 1228-V2/
 ├── backend/                     # FastAPI 後端與資料管線核心
-│   ├── main.py                  # FastAPI 應用程式進入點、CORS 與路由掛載
 │   ├── app/
+│   │   ├── main.py              # FastAPI 應用程式進入點、CORS 與路由掛載
 │   │   ├── controllers/
 │   │   │   └── house_controller.py  # 請求協調與回應格式封裝
 │   │   ├── models/
@@ -116,22 +116,23 @@ flowchart TD
 | `taipei_house_2023_2026_clean` | `clean_pipeline.py` | 2023–2026 年大安、中山、內湖區清洗後住宅交易明細主表 |
 | `district_population_2023_2026` | `fetch_gov_data.py` | 各行政區歷年各月份總人口數統計表 |
 | `district_schools_summary` | `fetch_schools.py` | 三行政區各級學校數量統計總表（另存 `*_detail` 明細表） |
-| `district_facilities_summary` | `fetch_facilities.py` | 三行政區公園綠地、體育場、廣場等公設數量與面積總表（另存 `*_detail` 明細表） |
+| `district_facilities_summary` | `fetch_facilities.py` | 三行政區公園、體育場、廣場等公設數量總表（另存 `*_detail` 明細表） |
 | `district_transport_summary` | `fetch_tdx_mrt.py` | 三行政區捷運站點數量統計總表（另存 `*_stations` 站點明細表） |
 
 ---
 
 ## 🔌 後端 API 端點規格（FastAPI）
 
-後端服務預設運行於 `http://127.0.0.1:8000`，完整互動文件可於 `/docs` 檢視：
+後端服務預設運行於 `http://127.0.0.1:8000`，完整互動文件可於 `/docs` 檢視。目前實際提供 **3 支資料 API 加 1 支健康檢查**：
+
+> ⚠️ 後端啟動需要資料庫連線設定（`.env` 中的主資料庫連線資訊）；未設定時後端會直接啟動失敗，連健康檢查 `GET /` 也起不來。
 
 | HTTP 方法 | 端點路徑 | 查詢參數 | 功能說明 |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/` | 無 | 系統健康檢查（Health Check） |
 | `GET` | `/house/price` | `district`（選填：大安區 / 中山區 / 內湖區） | 查詢各區住宅總交易筆數、平均每坪單價（萬元）與平均總價（萬元） |
 | `GET` | `/house/trend` | `district`（選填：大安區 / 中山區 / 內湖區） | 查詢 2023–2026 年各行政區歷月房價單價與交易量走勢 |
-| `GET` | `/house/living-function` | `district`（選填：大安區 / 中山區 / 內湖區） | 查詢各區生活機能指標（捷運站數、學校數、公園綠地面積與人口統計） |
-| `GET` | `/house/transactions` | `district`（選填）、`limit`（預設 50） | 查詢清洗後的住宅交易明細清單（含交易年月、總價、坪數、單價與樓層） |
+| `GET` | `/house/area` | 無（一次回三區） | 查詢三區生活機能指標（人口、學校數、公設總數、捷運站數） |
 
 
 ## 🚀 團隊協作與快速啟動指南
@@ -161,11 +162,12 @@ python -3.12 -m venv .venv
 pip install -r requirements.txt
 
 
-# 複製環境變數範本並填入本機 PostgreSQL / GCP Cloud SQL / TDX 連線資訊
-cp .env.example .env
+# 自行建立 .env 並填入本機 PostgreSQL / GCP Cloud SQL / TDX 連線資訊
+# （repo 目前沒有 .env.example 範本；未設定資料庫連線，後端連健康檢查都起不來）
 
 # （首次執行）執行 ETL 管線清洗實價登錄與開放資料並寫入資料庫
 python backend/jobs/etl_scheduler.py
 
 #開啟dashboard
 python frontend/app.py
+```
