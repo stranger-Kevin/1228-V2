@@ -162,8 +162,11 @@ python -3.12 -m venv .venv
 pip install -r requirements.txt
 
 
-# 自行建立 .env 並填入本機 PostgreSQL / GCP Cloud SQL / TDX 連線資訊
-# （repo 目前沒有 .env.example 範本；未設定資料庫連線，後端連健康檢查都起不來）
+# 建立 backend/.env（程式固定讀 backend/.env，不是根目錄 .env）
+# Windows:     copy backend\.env.example backend\.env
+# Mac / Linux: cp backend/.env.example backend/.env
+# 再照 backend/.env.example 的變數名，填入本機 PostgreSQL / GCP Cloud SQL / TDX 連線資訊
+# （.env 已排除版控，clone 不會拿到，需自行建立；未設定資料庫連線，後端連健康檢查都起不來）
 
 # （首次執行）執行 ETL 管線清洗實價登錄與開放資料並寫入資料庫
 python backend/jobs/etl_scheduler.py
@@ -171,3 +174,4 @@ python backend/jobs/etl_scheduler.py
 #開啟dashboard
 python frontend/app.py
 ```
+
