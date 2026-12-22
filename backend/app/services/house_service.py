@@ -64,13 +64,69 @@ def fetch_area_condition_data() -> list[dict]:
     result = execute_query_with_failover(sql_str)
     return [dict(row) for row in result]
 
+# 站點歸區短期過濾（查詢層，不改資料庫資料）：
+# ETL fetch_tdx_mrt.infer_district() 地址含非三區（如士林區）時不會回傳 None，
+# 而是落到經緯度 bbox 框選；中山區框 lat 25.045-25.095、lon 121.520-121.560
+# 為矩形，會把劍潭／士林一帶站點誤歸中山區，District 欄位因此只有三區值，
+# 單靠 District 過濾擋不掉。查詢層改以三道規則收緊：
+# 1) District 只回三區；2) 地址明寫非三區行政區者排除；
+# 3) 各區座標合理範圍（較 ETL bbox 收緊），中山區另排除西北角
+#    lat>25.082 且 lon<121.540 的士林方向站點（大直 lon 約 121.546 不受影響，
+#    大直本屬中山區）。長期應改行政區邊界判定並重跑 ETL，見 README 限制。
+_STATION_TARGET_DISTRICTS = ("大安區", "中山區", "內湖區")
+_STATION_NON_TARGET_DISTRICTS = (
+    "士林區", "北投區", "大同區", "萬華區", "中正區",
+    "信義區", "松山區", "文山區", "南港區",
+)
+_STATION_COORD_BOUNDS = {
+    "大安區": {"lat": (25.010, 25.045), "lon": (121.525, 121.565)},
+    "中山區": {"lat": (25.045, 25.092), "lon": (121.518, 121.565)},
+    "內湖區": {"lat": (25.055, 25.110), "lon": (121.560, 121.625)},
+}
+
+
 def fetch_stations_data(district: Optional[DistrictEnum] = None) -> list[dict]:
-    """查詢捷運／公車站點經緯度（地圖標點用）"""
+    """查詢捷運／公車站點經緯度（地圖標點用，含歸區誤判過濾，見上方註解）"""
     where = ["NULLIF(\"Lat\"::text, '') IS NOT NULL", "NULLIF(\"Lon\"::text, '') IS NOT NULL"]
     params: dict = {}
-    if district:
-        where.append('"District" = :district')
-        params["district"] = district
+
+    # 1) District 只回三區
+    targets = [district] if district else list(_STATION_TARGET_DISTRICTS)
+    placeholders = []
+    for i, dist in enumerate(targets):
+        key = f"target_district_{i}"
+        placeholders.append(f":{key}")
+        params[key] = dist
+    where.append(f'"District" IN ({", ".join(placeholders)})')
+
+    # 2) 地址明寫非三區行政區者排除（地址缺漏者靠座標規則把關）
+    for i, dist in enumerate(_STATION_NON_TARGET_DISTRICTS):
+        key = f"addr_exclude_{i}"
+        where.append(f"COALESCE(\"Address\"::text, '') NOT LIKE :{key}")
+        params[key] = f"%{dist}%"
+
+    # 3) 各區座標合理範圍（任一區範圍符合其 District 才保留）
+    bound_clauses = []
+    for dist in targets:
+        box = _STATION_COORD_BOUNDS[dist]
+        tag = {"大安區": "daan", "中山區": "zhongshan", "內湖區": "neihu"}[dist]
+        params[f"{tag}_district"] = dist
+        params[f"{tag}_lat_min"], params[f"{tag}_lat_max"] = box["lat"]
+        params[f"{tag}_lon_min"], params[f"{tag}_lon_max"] = box["lon"]
+        clause = (
+            f'("District" = :{tag}_district'
+            f" AND NULLIF(\"Lat\"::text, '')::float BETWEEN :{tag}_lat_min AND :{tag}_lat_max"
+            f" AND NULLIF(\"Lon\"::text, '')::float BETWEEN :{tag}_lon_min AND :{tag}_lon_max"
+        )
+        if dist == "中山區":
+            # 排除西北角士林方向（劍潭／士林站一帶）；大直在 lon 121.54 以東，不受影響
+            clause += (
+                " AND NOT (NULLIF(\"Lat\"::text, '')::float > 25.082"
+                " AND NULLIF(\"Lon\"::text, '')::float < 121.540)"
+            )
+        clause += ")"
+        bound_clauses.append(clause)
+    where.append(f"({' OR '.join(bound_clauses)})")
     sql_str = f"""
         SELECT "Transport_Type"::text AS transport_type,
                "Station_Id"::text AS station_id,

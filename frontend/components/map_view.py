@@ -21,6 +21,8 @@ def _load_stations():
     data = get_house_stations()
     df = pd.DataFrame(data.get("stations", []))
     if not df.empty:
+        # 防呆：非三區站點不顯示、不上色（後端已過濾，前端再擋一層）
+        df = df[df["district"].isin(DISTRICT_COLORS)].copy()
         df["type_label"] = df["transport_type"].apply(_classify_type)
     st.session_state.map_stations_df = df
 
