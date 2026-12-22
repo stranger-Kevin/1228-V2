@@ -72,7 +72,9 @@ def fetch_area_condition_data() -> list[dict]:
 # 1) District 只回三區；2) 地址明寫非三區行政區者排除；
 # 3) 各區座標合理範圍（較 ETL bbox 收緊），中山區另排除西北角
 #    lat>25.082 且 lon<121.540 的士林方向站點（大直 lon 約 121.546 不受影響，
-#    大直本屬中山區）。長期應改行政區邊界判定並重跑 ETL，見 README 限制。
+#    大直本屬中山區）；內湖區東界收至 121.620 並排除東南角
+#    lat<25.062 且 lon>121.580 的南港方向站點（東湖站 lat 約 25.066 不受影響）。
+#    長期應改行政區邊界判定並重跑 ETL，見 README 限制。
 _STATION_TARGET_DISTRICTS = ("大安區", "中山區", "內湖區")
 _STATION_NON_TARGET_DISTRICTS = (
     "士林區", "北投區", "大同區", "萬華區", "中正區",
@@ -81,7 +83,7 @@ _STATION_NON_TARGET_DISTRICTS = (
 _STATION_COORD_BOUNDS = {
     "大安區": {"lat": (25.010, 25.045), "lon": (121.525, 121.565)},
     "中山區": {"lat": (25.045, 25.092), "lon": (121.518, 121.565)},
-    "內湖區": {"lat": (25.055, 25.110), "lon": (121.560, 121.625)},
+    "內湖區": {"lat": (25.055, 25.110), "lon": (121.560, 121.620)},  # 東界收緊，121.625 會框到汐止方向
 }
 
 
@@ -118,6 +120,14 @@ def fetch_stations_data(district: Optional[DistrictEnum] = None) -> list[dict]:
             f" AND NULLIF(\"Lat\"::text, '')::float BETWEEN :{tag}_lat_min AND :{tag}_lat_max"
             f" AND NULLIF(\"Lon\"::text, '')::float BETWEEN :{tag}_lon_min AND :{tag}_lon_max"
         )
+        if dist == "內湖區":
+            # 排除東南角南港方向（南港軟體園區／南港站一帶 lat<25.062 且
+            # lon>121.580）；東湖站 lat 約 25.066 在此線以北，不受影響。
+            # 地址明寫南港區者已由規則 2 排除，這裡擋地址缺漏的框選站。
+            clause += (
+                " AND NOT (NULLIF(\"Lat\"::text, '')::float < 25.062"
+                " AND NULLIF(\"Lon\"::text, '')::float > 121.580)"
+            )
         if dist == "中山區":
             # 排除西北角士林方向（劍潭／士林站一帶）；大直在 lon 121.54 以東，不受影響
             clause += (
