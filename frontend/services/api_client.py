@@ -18,7 +18,7 @@ def get_house_trend() -> dict:
 
 
 def get_house_area() -> dict:
-    """取得各行政區捷運站點、人口與公共設施條件"""
+    """取得各行政區捷運站點、人口與公設地號筆數"""
     res = requests.get(f"{API_BASE}/house/area", timeout=5)
     res.raise_for_status()
     return res.json()

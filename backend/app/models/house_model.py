@@ -30,7 +30,7 @@ class AreaConditionItem(BaseModel):
     district: str = Field(..., description="行政區")
     population: int = Field(..., description="最新總人口數")
     school_count: int = Field(..., description="學校總數")
-    facility_count: int = Field(..., description="公共設施總數")
+    facility_count: int = Field(..., description="公設地號筆數（地籍清冊列數，非設施座數）")
     mrt_station_count: int = Field(..., description="捷運站數量")
 
 

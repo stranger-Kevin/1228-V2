@@ -41,7 +41,7 @@ def fetch_house_trend_data(district: Optional[DistrictEnum] = None) -> list[dict
 
 
 def fetch_area_condition_data() -> list[dict]:
-    """比較三行政區之捷運站數、人口與公共設施條件"""
+    """比較三行政區之捷運站數、人口與公設地號筆數（facility_count 為地號列數，非設施座數）"""
     sql_str = """
         WITH latest_pop AS (
             SELECT DISTINCT ON ("行政區")
