@@ -66,7 +66,7 @@ def fetch_area_condition_data() -> list[dict]:
 
 def fetch_stations_data(district: Optional[DistrictEnum] = None) -> list[dict]:
     """查詢捷運／公車站點經緯度（地圖標點用）"""
-    where = ['NULLIF("Lat"::text, '') IS NOT NULL', 'NULLIF("Lon"::text, '') IS NOT NULL']
+    where = ["NULLIF(\"Lat\"::text, '') IS NOT NULL", "NULLIF(\"Lon\"::text, '') IS NOT NULL"]
     params: dict = {}
     if district:
         where.append('"District" = :district')
@@ -96,16 +96,16 @@ def _transaction_where(district, min_ping, max_ping, min_total_price,
         clauses.append('"鄉鎮市區" = :district')
         params["district"] = district
     if min_ping is not None:
-        clauses.append('NULLIF("建物移轉總面積坪"::text, '')::numeric >= :min_ping')
+        clauses.append("NULLIF(\"建物移轉總面積坪\"::text, '')::numeric >= :min_ping")
         params["min_ping"] = min_ping
     if max_ping is not None:
-        clauses.append('NULLIF("建物移轉總面積坪"::text, '')::numeric <= :max_ping')
+        clauses.append("NULLIF(\"建物移轉總面積坪\"::text, '')::numeric <= :max_ping")
         params["max_ping"] = max_ping
     if min_total_price is not None:
-        clauses.append('NULLIF("總價萬元"::text, '')::numeric >= :min_total_price')
+        clauses.append("NULLIF(\"總價萬元\"::text, '')::numeric >= :min_total_price")
         params["min_total_price"] = min_total_price
     if max_total_price is not None:
-        clauses.append('NULLIF("總價萬元"::text, '')::numeric <= :max_total_price')
+        clauses.append("NULLIF(\"總價萬元\"::text, '')::numeric <= :max_total_price")
         params["max_total_price"] = max_total_price
     if date_from is not None:
         clauses.append('"交易日期"::text >= :date_from')
