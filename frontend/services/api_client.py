@@ -18,8 +18,23 @@ def get_house_trend() -> dict:
 
 
 def get_house_area() -> dict:
-    """取得各行政區捷運站點、人口與公共設施條件"""
+    """取得各行政區捷運站點、人口與公設地號筆數"""
     res = requests.get(f"{API_BASE}/house/area", timeout=5)
+    res.raise_for_status()
+    return res.json()
+
+
+def get_house_stations(params: dict | None = None) -> dict:
+    """取得捷運／公車站點經緯度（地圖標點）"""
+    res = requests.get(f"{API_BASE}/house/stations", params=params or {}, timeout=10)
+    res.raise_for_status()
+    return res.json()
+
+
+def get_house_transactions(params: dict | None = None) -> dict:
+    """明細查詢：條件任選組合，後端分頁回傳"""
+    clean = {k: v for k, v in (params or {}).items() if v is not None}
+    res = requests.get(f"{API_BASE}/house/transactions", params=clean, timeout=10)
     res.raise_for_status()
     return res.json()
 

@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 from pathlib import Path
@@ -26,12 +27,88 @@ METRO_URL = "https://tdx.transportdata.tw/api/basic/v2/Rail/Metro/Station/TRTC?$
 BUS_URL = "https://tdx.transportdata.tw/api/basic/v2/Bus/Stop/City/Taipei?$format=JSON"
 
 TARGET_DISTRICTS = ["大安區", "中山區", "內湖區"]
+NON_TARGET_DISTRICTS = [
+    "中正區", "大同區", "松山區", "萬華區", "信義區",
+    "士林區", "北投區", "南港區", "文山區",
+]
 
-DISTRICT_BBOX = {
-    "大安區": {"lat": (25.015, 25.045), "lon": (121.525, 121.560)},
-    "中山區": {"lat": (25.045, 25.095), "lon": (121.520, 121.560)},
-    "內湖區": {"lat": (25.055, 25.115), "lon": (121.565, 121.625)},
-}
+# 行政區邊界來源：內政部國土測繪中心「鄉鎮市區界線(TWD97經緯度)」
+# （政府資料開放平臺 dataset 7441），經 Taiwan Atlas
+# (dkaoster/taiwan-atlas, MIT) towns-10t.json TopoJSON 轉換並裁剪三區。
+# 幾何經量化與簡化（比例尺 1:10000），座標為 WGS84 經緯度。
+DISTRICT_BOUNDARY_PATH = (
+    Path(__file__).resolve().parents[1] / "data" / "taipei_districts.geojson"
+)
+_district_polygons: dict[str, list] | None = None
+
+
+def _load_district_polygons() -> dict[str, list]:
+    """載入三區邊界 GeoJSON，回傳 {行政區: [polygon, ...]}。
+
+    polygon 為 ring 清單，第一個 ring 是外環，其餘是洞。
+    邊界檔缺失或格式錯誤直接拋錯，避免靜默退回框選誤歸。
+    """
+    global _district_polygons
+    if _district_polygons is not None:
+        return _district_polygons
+
+    with DISTRICT_BOUNDARY_PATH.open(encoding="utf-8") as f:
+        geojson = json.load(f)
+
+    polygons: dict[str, list] = {dist: [] for dist in TARGET_DISTRICTS}
+    for feature in geojson.get("features", []):
+        district = (feature.get("properties") or {}).get("district")
+        geometry = feature.get("geometry") or {}
+        if district not in polygons:
+            continue
+        if geometry.get("type") == "Polygon":
+            polygons[district].append(geometry["coordinates"])
+        elif geometry.get("type") == "MultiPolygon":
+            polygons[district].extend(geometry["coordinates"])
+
+    missing = [dist for dist, polys in polygons.items() if not polys]
+    if missing:
+        raise ValueError(f"行政區邊界檔缺少 {missing}：{DISTRICT_BOUNDARY_PATH}")
+
+    _district_polygons = polygons
+    return polygons
+
+
+def _point_on_segment(lon: float, lat: float, a, b) -> bool:
+    """點是否落在線段上（含端點），用外積與內積判斷。"""
+    ax, ay = a
+    bx, by = b
+    cross = (lon - ax) * (by - ay) - (lat - ay) * (bx - ax)
+    if abs(cross) > 1e-12:
+        return False
+    return min(ax, bx) - 1e-12 <= lon <= max(ax, bx) + 1e-12 and \
+        min(ay, by) - 1e-12 <= lat <= max(ay, by) + 1e-12
+
+
+def _point_in_ring(lon: float, lat: float, ring) -> bool:
+    """Ray casting 判斷點是否在 ring 內，邊界上視為內。"""
+    inside = False
+    for a, b in zip(ring, ring[1:]):
+        if _point_on_segment(lon, lat, a, b):
+            return True
+        ax, ay = a
+        bx, by = b
+        if (ay > lat) != (by > lat):
+            x_cross = ax + (lat - ay) * (bx - ax) / (by - ay)
+            if lon < x_cross:
+                inside = not inside
+    return inside
+
+
+def _district_by_boundary(lat: float, lon: float) -> str | None:
+    """座標落在三區邊界內回傳該區，落在外回傳 None。"""
+    for district, polygons in _load_district_polygons().items():
+        for polygon in polygons:
+            if _point_in_ring(lon, lat, polygon[0]) and not any(
+                _point_in_ring(lon, lat, hole) for hole in polygon[1:]
+            ):
+                return district
+    return None
 
 
 def get_tdx_token() -> str:
@@ -62,25 +139,30 @@ def fetch_tdx_data(url: str, token: str) -> list:
 
 
 def infer_district(address: str, lat, lon) -> str | None:
-    """優先從地址萃取行政區；若地址缺漏，則以座標邊界備援判斷"""
-    if address:
-        for dist in TARGET_DISTRICTS:
-            if dist in address:
-                return dist
+    """以行政區邊界判定站點歸區，取代經緯度矩形框選。
+
+    判定順序：
+    1. 地址明寫非三區行政區，直接排除。
+    2. 有座標時以 point-in-polygon 邊界判定為準，落在三區外排除，
+       不因地址寫三區而保留（座標與地址衝突時信座標）。
+    3. 座標缺漏或無法解析時，才以地址含三區區名作備援。
+    """
+    address = address or ""
+    if any(dist in address for dist in NON_TARGET_DISTRICTS):
+        return None
 
     if lat is not None and lon is not None:
         try:
             lat_f, lon_f = float(lat), float(lon)
-            for dist, box in DISTRICT_BBOX.items():
-                lat_min, lat_max = box["lat"]
-                lon_min, lon_max = box["lon"]
-                if lat_min <= lat_f <= lat_max and lon_min <= lon_f <= lon_max:
-                    return dist
         except (ValueError, TypeError):
-            return None
+            lat_f = lon_f = None
+        if lat_f is not None and lon_f is not None:
+            return _district_by_boundary(lat_f, lon_f)
 
+    for dist in TARGET_DISTRICTS:
+        if dist in address:
+            return dist
     return None
-
 
 def validate_stations_df(df: pd.DataFrame, label: str) -> pd.DataFrame:
     """執行資料正確性與完整性驗證，並輸出格式化報告"""

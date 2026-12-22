@@ -87,9 +87,9 @@ def render_dashboard():
         st.error(f"無法連線至 API (/house/trend)：{e}")
 
     # --- 區塊 3：呼叫 API 3 (/house/area) ---
-    st.subheader("3. 行政區捷運站點、人口與公共設施條件")
+    st.subheader("3. 行政區捷運站點、人口與公設地號筆數")
     st.caption(
-        "註：因「最新總人口數（十萬級）」與「捷運／學校／公設數量（個位至百位級）」數值量級不同，故將人口數獨立呈現於下方明細表中。"
+        "註：公設數字是地籍清冊的地號筆數，不是設施座數；同一座公園會拆成多筆地號。定義只含公園綠地、體育場、廣場、兒遊四類。人口數另列於下方明細表。"
     )
     try:
         res_area = get_house_area()
@@ -102,7 +102,7 @@ def render_dashboard():
                 y=["mrt_station_count", "school_count", "facility_count"],
                 barmode="group",
                 text_auto=True,
-                title="各區捷運站數、學校與公共設施數量比較",
+                title="各區捷運站數、學校數與公設地號筆數比較",
                 labels={
                     "district": "行政區",
                     "value": "數量",
@@ -112,7 +112,7 @@ def render_dashboard():
             newnames = {
                 "mrt_station_count": "捷運站數量",
                 "school_count": "學校總數",
-                "facility_count": "公共設施總數",
+                "facility_count": "公設地號筆數",
             }
             fig5.for_each_trace(lambda t: t.update(name=newnames.get(t.name, t.name)))
             st.plotly_chart(fig5, use_container_width=True)
@@ -122,7 +122,7 @@ def render_dashboard():
                     "district": "行政區",
                     "population": "最新總人口數",
                     "school_count": "學校總數",
-                    "facility_count": "公共設施總數",
+                    "facility_count": "公設地號筆數",
                     "mrt_station_count": "捷運站數量",
                 }
             )
