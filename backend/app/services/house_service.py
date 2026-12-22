@@ -64,17 +64,13 @@ def fetch_area_condition_data() -> list[dict]:
     result = execute_query_with_failover(sql_str)
     return [dict(row) for row in result]
 
-# 站點歸區短期過濾（查詢層，不改資料庫資料）：
-# ETL fetch_tdx_mrt.infer_district() 地址含非三區（如士林區）時不會回傳 None，
-# 而是落到經緯度 bbox 框選；中山區框 lat 25.045-25.095、lon 121.520-121.560
-# 為矩形，會把劍潭／士林一帶站點誤歸中山區，District 欄位因此只有三區值，
-# 單靠 District 過濾擋不掉。查詢層改以三道規則收緊：
+# 站點歸區短期過濾（查詢層防呆，不改資料庫資料）：
+# ETL fetch_tdx_mrt.infer_district() 已改以行政區邊界 point-in-polygon 判定，
+# 但資料庫若仍是舊框選歸區的資料，邊界站點（如士林、南港方向）仍可能誤歸。
+# 在學校重跑站點 ETL（只跑 fetch_tdx_mrt）更新資料前，查詢層保留三道過濾：
 # 1) District 只回三區；2) 地址明寫非三區行政區者排除；
-# 3) 各區座標合理範圍（較 ETL bbox 收緊），中山區另排除西北角
-#    lat>25.082 且 lon<121.540 的士林方向站點（大直 lon 約 121.546 不受影響，
-#    大直本屬中山區）；內湖區東界收至 121.620 並排除東南角
-#    lat<25.062 且 lon>121.580 的南港方向站點（東湖站 lat 約 25.066 不受影響）。
-#    長期應改行政區邊界判定並重跑 ETL，見 README 限制。
+# 3) 各區座標合理範圍收緊，中山區另排除西北角士林方向、
+#    內湖區排除東南角南港方向。ETL 重跑驗收後，此過濾可移除。
 _STATION_TARGET_DISTRICTS = ("大安區", "中山區", "內湖區")
 _STATION_NON_TARGET_DISTRICTS = (
     "士林區", "北投區", "大同區", "萬華區", "中正區",
