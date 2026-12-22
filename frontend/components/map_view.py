@@ -80,7 +80,6 @@ def render_map():
                     lat=sub["lat"],
                     lon=sub["lon"],
                     mode="markers",
-                    name=f"{district[:-1]}・{type_label}",  # 短標籤避免圖例面板截掉類型
                     marker=dict(size=10, color=color, symbol=symbol, opacity=0.85),
                     customdata=sub[["station_name", "district", "type_label", "address"]],
                     hovertemplate=(
@@ -94,21 +93,12 @@ def render_map():
         center=dict(lat=25.05, lon=121.55),
         zoom=11,
     )
-    # 圖例橫排在地圖上方：六條「行政區・類型」一次看完，
-    # 避免直排圖例面板太窄、類型文字被截掉看似重複
-    legend_layout = dict(
-        title="行政區・類型",
-        orientation="h",
-        yanchor="bottom", y=1.02,
-        xanchor="left", x=0,
-        font=dict(size=11),
-        bgcolor="rgba(255,255,255,0.85)",
-    )
+    # 不顯示 Plotly 圖例橫條：顏色與符號說明已寫在標題下方文字圖例
     if scatter_cls is getattr(go, "Scattermap", None):
-        fig.update_layout(map=map_layout, height=640, margin=dict(l=0, r=0, t=70, b=0),
-                          legend=legend_layout)
+        fig.update_layout(map=map_layout, height=640, margin=dict(l=0, r=0, t=0, b=0),
+                          showlegend=False)
     else:
-        fig.update_layout(mapbox=map_layout, height=640, margin=dict(l=0, r=0, t=70, b=0),
-                          legend=legend_layout)
+        fig.update_layout(mapbox=map_layout, height=640, margin=dict(l=0, r=0, t=0, b=0),
+                          showlegend=False)
     st.plotly_chart(fig, use_container_width=True)
     st.caption(f"目前顯示 {len(view)} 個站點（資料來源：taipei_3districts_transport_stations）。")
