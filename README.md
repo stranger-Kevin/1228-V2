@@ -108,25 +108,64 @@ python frontend/app.py
 
 ### 資料怎麼進來？
 
-1. 從內政部實價登錄拿交易資料。
+資料有兩條進來的路：本機手動跑完整管線，或雲端排程自動更新。
+
+**本機路（完整版）**
+
+1. 從內政部實價登錄拿交易資料（zip 放在 `不動產成交案件2023-2026/`）。
 2. 從 Data.Taipei 拿人口、學校、公設資料。
 3. 從 TDX 拿捷運與公車站點。
-4. 用 ETL 清理資料。
-5. 把資料寫進本機主資料庫。
-6. 需要備援時，手動把 8 張表同步到 GCP Cloud SQL。
-7. 後端從主資料庫讀資料。
-8. 主資料庫連不上時，後端改讀備援資料庫。
-9. 前端透過 API 拿資料並畫出畫面。
+4. 用 ETL 清理資料，寫進本機主資料庫。
+5. 需要備援時，手動把 8 張表同步到 GCP Cloud SQL。
+
+**雲端路（自動排程）**
+
+1. Cloud Scheduler 每週三凌晨 3 點（台北時間）觸發 Cloud Run Job `house-etl`。
+2. Job 跑四支線上爬蟲（人口、學校、公設、TDX 站點），直接寫入 GCP Cloud SQL。
+3. 實價登錄清洗不在雲端跑（zip 在本機，季更新時手動跑本機管線再同步）。
+
+**網站怎麼讀資料**
+
+1. 使用者打開 Streamlit 前端網址。
+2. 前端透過 `frontend/services/api_client.py` 呼叫 FastAPI 後端 API。
+3. 後端先查主資料庫，連不上時自動改查 GCP 備援資料庫（failover）。
+4. AI 顧問回答前，先抓房價／機能彙總與近 18 筆趨勢餵給 Gemini，避免模型亂編數字。
 
 ```mermaid
 flowchart LR
-    A["實價登錄與政府開放資料"] --> B["ETL 清理"]
-    B --> C[("本機主資料庫")]
-    C -- "手動同步" --> D[("GCP 備援資料庫")]
-    C --> E["FastAPI 後端"]
+    subgraph SRC["資料來源"]
+        A1["內政部實價登錄 zip"]
+        A2["Data.Taipei 人口/學校/公設"]
+        A3["TDX 捷運/公車站點"]
+    end
+    subgraph ETL["ETL 清理"]
+        B1["clean_pipeline.py<br/>交易清洗"]
+        B2["scrapers 四支爬蟲"]
+    end
+    A1 --> B1
+    A2 --> B2
+    A3 --> B2
+    B1 --> C[("本機主資料庫<br/>PostgreSQL")]
+    B2 --> C
+    C -- "db_backup_sync.py 手動同步 8 張表" --> D[("GCP Cloud SQL<br/>備援/雲端主庫")]
+    SCH["Cloud Scheduler<br/>每週三 03:00"] --> JOB["Cloud Run Job<br/>house-etl"]
+    JOB -- "etl_cloud.py 直接寫入" --> D
+    C --> E["FastAPI 後端<br/>house-backend"]
     D --> E
-    E --> F["Streamlit 網站"]
+    E --> F["Streamlit 前端<br/>house-frontend"]
+    F --> U["使用者瀏覽器"]
+    F -. "BYOK 使用者自帶 key" .-> G["Gemini API"]
 ```
+
+### 雲端部署（2026-12-23 上線）
+
+- 網站已部署到 GCP Cloud Run，Demo 只需要丟前端網址：
+  - 前端：https://house-frontend-144938062384.us-east1.run.app
+  - 後端：https://house-backend-144938062384.us-east1.run.app（不用給使用者，前端自動呼叫）
+- **自動部署**：push 到 `dev-kevin` 分支，Cloud Build 依 `cloudbuild.yaml` 自動打包並部署前後端與爬蟲 Job，約 3 分半鐘網站變新版，網址不變。其他分支 push 不會觸發。
+- **自動更新資料**：Cloud Scheduler 每週三凌晨 3 點（台北時間）執行 `house-etl` Job。
+- 密碼與金鑰不進 repo：資料庫連線字串、TDX 金鑰放在 GCP Secret Manager，部署時注入。
+- 本機 clone 跑法完整保留：沒有設定環境變數時，程式行為跟以前一模一樣（前端自己啟動後端、連 `localhost:8000`、讀 `backend/.env`）。
 
 ### 用了什麼技術？
 
@@ -245,38 +284,70 @@ GeoJSON 是存地圖邊界的檔案格式。
 - `limit`：每頁幾筆，預設 50，最多 200。
 - `offset`：從第幾筆後開始拿，預設 0。
 
-### 檔案放在那裡？
+### 檔案放在那裡？（全檔案目錄架構）
 
 ```text
 1228-V2/
-├── 不動產成交案件2023-2026/       # 實價登錄原始 zip，共 15 個
-├── backend/                       # 後端與資料清理
-│   ├── app/
-│   │   ├── main.py                # 後端入口
-│   │   ├── controllers/           # 整理 API 回傳格式
-│   │   ├── models/                # 資料庫連線與資料格式檢查
-│   │   ├── routes/                # API 路徑
-│   │   └── services/              # 查資料庫的程式
-│   ├── etl/
-│   │   ├── data/
-│   │   │   └── taipei_districts.geojson  # 三區邊界檔
-│   │   ├── scrapers/              # 抓人口、學校、公設、站點
-│   │   └── transformers/          # 清理實價登錄
-│   ├── jobs/                      # 跑完整 ETL 與備援同步
-│   └── .env.example               # 設定範本，只放變數名
-├── frontend/                      # 網站畫面
-│   ├── app.py                     # 網站入口，也會啟動後端
-│   ├── components/
-│   │   ├── charts.py              # 儀表板圖表
-│   │   ├── map_view.py            # 地圖分頁
-│   │   ├── transactions.py        # 明細查詢分頁
-│   │   └── chat_ui.py             # AI 顧問分頁
-│   └── services/
-│       └── api_client.py          # 前端呼叫 API 的程式
-├── .gitignore                     # 不上傳 Git 的檔案清單
-├── README.md                      # 本文件
-└── requirements.txt               # 需要安裝的 Python 套件
+├── README.md                      # 本文件：專案說明、架構、操作步驟
+├── requirements.txt               # Python 套件清單（前後端與爬蟲共用一份）
+├── cloudbuild.yaml                # 雲端自動部署說明書：push 到 dev-kevin 時，
+│                                  #   Cloud Build 依此打包並部署前後端＋爬蟲 Job
+├── .gitignore                     # 不上傳 Git 的清單（.env、虛擬環境、快取）
+├── .dockerignore                  # 打包容器時排除的清單（.env、實價登錄 zip 等）
+│
+├── 不動產成交案件2023-2026/       # 內政部實價登錄原始 zip，共 15 個（112-1 ～ 115-3）
+│   └── *.zip                      #   每季一個，clean_pipeline.py 讀取清洗
+│
+├── backend/                       # 後端 API ＋ ETL 爬蟲
+│   ├── Dockerfile                 # 後端容器打包方式（Cloud Run house-backend）
+│   ├── Dockerfile.etl             # 爬蟲容器打包方式（Cloud Run Job house-etl）
+│   ├── .env.example               # 設定範本：只放變數名，複製成 .env 後填值
+│   ├── .env                       # （不在 Git 裡）你的資料庫帳密與 TDX 金鑰
+│   │
+│   ├── app/                       # FastAPI 後端本體（MVC 分層）
+│   │   ├── main.py                #   後端入口：建立 FastAPI、掛路由、CORS
+│   │   ├── routes/
+│   │   │   └── house_routes.py    #   API 路徑定義：/house/price、/trend、/area、
+│   │   │                          #     /stations、/transactions，含參數驗證
+│   │   ├── controllers/
+│   │   │   └── house_controller.py#   接收請求、呼叫 service、整理回傳格式
+│   │   ├── services/
+│   │   │   └── house_service.py   #   真正查資料庫的 SQL 邏輯（彙總、趨勢、明細分頁）
+│   │   └── models/
+│   │       ├── database.py        #   資料庫連線：讀 .env、主庫/備援庫、failover 切換
+│   │       └── house_model.py     #   Pydantic 資料格式：行政區列舉、API 回傳結構
+│   │
+│   ├── etl/                       # 資料抓取與清理
+│   │   ├── scrapers/              #   線上爬蟲（本機與雲端共用同一份程式）
+│   │   │   ├── fetch_gov_data.py  #     Data.Taipei 人口統計 → district_population_2023_2026
+│   │   │   ├── fetch_schools.py   #     學校資料 → 學校明細＋彙總表
+│   │   │   ├── fetch_facilities.py#     公設地號資料 → 公設明細＋彙總表
+│   │   │   └── fetch_tdx_mrt.py   #     TDX 捷運/公車站點 → 站點明細＋彙總表
+│   │   ├── transformers/
+│   │   │   └── clean_pipeline.py  #   實價登錄 zip 清洗 → taipei_house_2023_2026_clean
+│   │   └── data/
+│   │       └── taipei_districts.geojson  # 三區行政邊界，站點分區判定用
+│   │
+│   └── jobs/                      # 排程入口
+│       ├── etl_scheduler.py       #   本機完整管線：四爬蟲＋交易清洗＋同步 GCP
+│       ├── etl_cloud.py           #   雲端排程入口：只跑四爬蟲，直接寫 GCP 庫
+│       └── db_backup_sync.py      #   把本機 8 張表同步到 GCP 備援庫
+│
+└── frontend/                      # Streamlit 網站畫面
+    ├── Dockerfile                 # 前端容器打包方式（Cloud Run house-frontend）
+    ├── app.py                     # 網站入口：四分頁；本機模式自動啟動後端，
+    │                              #   雲端模式（有 API_BASE_URL）不啟動
+    ├── components/                # 四個分頁的畫面程式
+    │   ├── charts.py              #   📊 數據圖表儀表板（價格、趨勢、機能）
+    │   ├── map_view.py            #   🗺️ 地圖（捷運/公車站點標點）
+    │   ├── transactions.py        #   🔍 明細查詢（條件篩選＋分頁）
+    │   └── chat_ui.py             #   💬 AI 房市顧問（BYOK：使用者自帶 Gemini key）
+    └── services/
+        └── api_client.py          # 前端呼叫後端 API 的統一入口；
+                                   #   位址讀環境變數 API_BASE_URL，預設 localhost:8000
 ```
+
+每個檔案只做一件事：改畫面只動 `frontend/components/`，改查詢只動 `backend/app/services/`，改資料來源只動 `backend/etl/scrapers/`，互不影響。
 
 ---
 
@@ -404,11 +475,33 @@ GeoJSON 是存地圖邊界的檔案格式。
 
 ## 7. 👶 嬰兒版：git clone 後每一步（PowerShell）
 
-> 先假設 Git 與 Python 3.12 已安裝。
+> 只想看網站的話不用 clone，直接開雲端版：
+> https://house-frontend-144938062384.us-east1.run.app
+>
+> 想在本機跑、改程式，才照下面步驟。
 > 以下全部在 PowerShell 執行。
 > 一步只做一件事。
 > 每步先看「看到這樣才算對」。
 > 不對就停，不要往下跑。
+
+### 第 0 步：先裝三個工具（只裝一次）
+
+| 工具 | 用途 | 下載 |
+| :--- | :--- | :--- |
+| Git | 下載專案、切換分支 | https://git-scm.com/download/win |
+| Python 3.12 | 跑前後端與爬蟲（安裝時勾選 Add to PATH） | https://www.python.org/downloads/ |
+| PostgreSQL | 本機主資料庫（或用學校現成的） | https://www.postgresql.org/download/windows/ |
+
+裝完開 PowerShell 驗證：
+
+```powershell
+git --version
+py -3.12 --version
+```
+
+✅ 看到這樣才算對：兩行都顯示版本號。
+
+❌ 不對就停：顯示「不是內部或外部命令」代表沒裝好或沒加入 PATH，重裝時記得勾選。
 
 ### 第 1 步：下載專案並切到 `dev-kevin`
 

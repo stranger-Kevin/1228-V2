@@ -1,0 +1,63 @@
+# push 到 dev-kevin 時自動打包並部署到 Cloud Run（us-east1）
+# 第一次部署前需先在 GCP 建好 Artifact Registry repo「1228v2」
+# 與 Secret Manager 密鑰「db-url」（內容為 Cloud SQL 連線字串）
+substitutions:
+  _REGION: us-east1
+  _REPO: v1228
+  _SQL_INSTANCE: melodic-eye-512401-g2:us-east1:free-trial-first-project
+  _BACKEND_URL: https://house-backend-144938062384.us-east1.run.app
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend:$SHORT_SHA", -f, backend/Dockerfile, .]
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/frontend:$SHORT_SHA", -f, frontend/Dockerfile, .]
+  - name: gcr.io/cloud-builders/docker
+    args: [build, -t, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/etl:$SHORT_SHA", -f, backend/Dockerfile.etl, .]
+  - name: gcr.io/cloud-builders/docker
+    args: [push, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend:$SHORT_SHA"]
+  - name: gcr.io/cloud-builders/docker
+    args: [push, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/etl:$SHORT_SHA"]
+  - name: gcr.io/cloud-builders/docker
+    args: [push, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/frontend:$SHORT_SHA"]
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - house-backend
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend:$SHORT_SHA
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --add-cloudsql-instances=${_SQL_INSTANCE}
+      - --set-secrets=DB_URL=db-url:latest
+      - --memory=512Mi
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - house-frontend
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/frontend:$SHORT_SHA
+      - --region=${_REGION}
+      - --platform=managed
+      - --allow-unauthenticated
+      - --set-env-vars=API_BASE_URL=${_BACKEND_URL}
+      - --memory=1Gi
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - jobs
+      - deploy
+      - house-etl
+      - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/etl:$SHORT_SHA
+      - --region=${_REGION}
+      - --set-cloudsql-instances=${_SQL_INSTANCE}
+      - --set-secrets=DB_URL=db-url:latest,TDX_CLIENT_ID=tdx-client-id:latest,TDX_CLIENT_SECRET=tdx-client-secret:latest
+      - --memory=1Gi
+      - --task-timeout=30m
+images:
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend:$SHORT_SHA
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/frontend:$SHORT_SHA
+  - ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/etl:$SHORT_SHA

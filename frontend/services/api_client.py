@@ -1,6 +1,9 @@
+import os
+
 import requests
 
-API_BASE = "http://127.0.0.1:8000"
+# 本機未設定環境變數時維持原行為；雲端部署時由 Cloud Run 注入後端網址
+API_BASE = os.getenv("API_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 
 
 def get_house_price() -> dict:
