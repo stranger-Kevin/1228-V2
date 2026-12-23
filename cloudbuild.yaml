@@ -3,7 +3,7 @@
 # 與 Secret Manager 密鑰「db-url」（內容為 Cloud SQL 連線字串）
 substitutions:
   _REGION: us-east1
-  _REPO: 1228v2
+  _REPO: v1228
   _SQL_INSTANCE: melodic-eye-512401-g2:us-east1:free-trial-first-project
   _BACKEND_URL: https://REPLACE-AFTER-FIRST-DEPLOY
 steps:
