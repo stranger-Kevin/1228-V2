@@ -21,8 +21,9 @@ def render_app():
     st.set_page_config(page_title="臺北市住宅交易行情分析", layout="wide")
     st.title("🏙️ 臺北市住宅交易行情與區域分析系統")
 
-    # 備援檢查：如果是透過 streamlit run 啟動，確保後端 API 也有在運作
-    if "api_started" not in st.session_state:
+    # 備援檢查：本機透過 streamlit run 啟動時，確保後端 API 也有在運作
+    # 雲端模式（有 API_BASE_URL）後端是獨立服務，不在本機啟動
+    if "api_started" not in st.session_state and not os.getenv("API_BASE_URL"):
         try:
             requests.get(f"{API_BASE}/house/price", timeout=1)
         except Exception:
