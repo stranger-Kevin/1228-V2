@@ -53,7 +53,7 @@ steps:
       - house-etl
       - --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/etl:$SHORT_SHA
       - --region=${_REGION}
-      - --add-cloudsql-instances=${_SQL_INSTANCE}
+      - --set-cloudsql-instances=${_SQL_INSTANCE}
       - --set-secrets=DB_URL=db-url:latest,TDX_CLIENT_ID=tdx-client-id:latest,TDX_CLIENT_SECRET=tdx-client-secret:latest
       - --memory=1Gi
       - --task-timeout=30m
