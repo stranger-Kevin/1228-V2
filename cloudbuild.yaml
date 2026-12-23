@@ -5,7 +5,7 @@ substitutions:
   _REGION: us-east1
   _REPO: v1228
   _SQL_INSTANCE: melodic-eye-512401-g2:us-east1:free-trial-first-project
-  _BACKEND_URL: https://REPLACE-AFTER-FIRST-DEPLOY
+  _BACKEND_URL: https://house-backend-144938062384.us-east1.run.app
 steps:
   - name: gcr.io/cloud-builders/docker
     args: [build, -t, "${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPO}/backend:$SHORT_SHA", -f, backend/Dockerfile, .]
