@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>臺北市住宅交易行情與生活機能分析系統（1228-V2）</title>
+  <style>
+    :root {
+      --bg-base: #070b14;
+      --bg-card: #121d33;
+      --border: rgba(148, 163, 184, 0.26);
+      --border-strong: rgba(56, 189, 248, 0.58);
+      --text-main: #f8fafc;
+      --text-sub: #e2e8f0;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #a78bfa;
+      --accent-3: #2dd4bf;
+      --warn: #fbbf24;
+      --success: #34d399;
+      --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 12% 15%, rgba(56, 189, 248, 0.1), transparent 36%),
+        radial-gradient(circle at 88% 85%, rgba(167, 139, 250, 0.1), transparent 38%);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--bg-base);
+      background-image:
+        radial-gradient(circle at 12% 15%, rgba(56, 189, 248, 0.1), transparent 36%),
+        radial-gradient(circle at 88% 85%, rgba(167, 139, 250, 0.1), transparent 38%);
+    }
+
+    .progress-track {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 6px;
+      background: rgba(148, 163, 184, 0.16);
+      z-index: 50;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 7.69%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3));
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stage-wrapper {
+      width: min(98vw, calc(91vh * 16 / 9));
+      aspect-ratio: 16 / 9;
+      position: relative;
+      transition: width 0.25s ease;
+    }
+
+    .app:fullscreen .stage-wrapper,
+    .app:-webkit-full-screen .stage-wrapper {
+      width: min(99vw, calc(92vh * 16 / 9));
+    }
+
+    .deck {
+      width: 100%; height: 100%;
+      position: relative;
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.96), rgba(7, 11, 20, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+      overflow: hidden;
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: clamp(18px, 2.5vw, 34px) clamp(24px, 3.2vw, 46px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateX(30px);
+      transition: opacity 0.3s ease, transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.3s;
+      pointer-events: none;
+    }
+    .slide.active {
+      opacity: 1; visibility: visible; transform: translateX(0); pointer-events: auto;
+    }
+    .slide.prev { transform: translateX(-30px); }
+
+    .kicker {
+      font-size: clamp(16px, 1.35vw, 21px);
+      font-weight: 800;
+      color: var(--accent);
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    h1.hero-title {
+      font-size: clamp(38px, 4.9vw, 74px);
+      line-height: 1.15;
+      font-weight: 800;
+      background: linear-gradient(120deg, #ffffff 20%, #bae6fd 65%, #c4b5fd 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      margin-bottom: 12px;
+    }
+
+    h2.slide-title {
+      font-size: clamp(32px, 3.5vw, 50px);
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 8px;
+      line-height: 1.18;
+    }
+
+    .lead {
+      font-size: clamp(21px, 2vw, 30px);
+      font-weight: 700;
+      color: #bae6fd;
+      line-height: 1.38;
+      margin-bottom: 10px;
+      padding: 10px 18px;
+      background: rgba(56, 189, 248, 0.13);
+      border-left: 6px solid var(--accent);
+      border-radius: 0 12px 12px 0;
+    }
+
+    .body-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: clamp(12px, 1.35vw, 18px);
+      min-height: 0;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(14px, 1.5vw, 22px); }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: clamp(14px, 1.5vw, 22px);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card.blue { border-top: 6px solid var(--accent); }
+    .card.purple { border-top: 6px solid var(--accent-2); }
+    .card.teal { border-top: 6px solid var(--accent-3); }
+    .card.amber { border-top: 6px solid var(--warn); }
+
+    .card-title {
+      font-size: clamp(22px, 1.9vw, 29px);
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .card-text {
+      font-size: clamp(18.5px, 1.62vw, 24px);
+      line-height: 1.46;
+      color: var(--text-sub);
+    }
+
+    .big-num {
+      font-size: clamp(34px, 3.6vw, 52px);
+      font-weight: 800;
+      color: var(--text-main);
+      line-height: 1.08;
+    }
+
+    ul.simple-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(6px, 0.7vw, 11px);
+    }
+    ul.simple-list li {
+      font-size: clamp(18.5px, 1.62vw, 24px);
+      color: var(--text-sub);
+      line-height: 1.4;
+      padding-left: 24px;
+      position: relative;
+    }
+    ul.simple-list li::before {
+      content: "●";
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-size: 0.7em;
+      top: 0.28em;
+    }
+
+    .tech-box {
+      margin-top: 10px;
+      background: rgba(167, 139, 250, 0.14);
+      border: 2px solid rgba(167, 139, 250, 0.5);
+      border-radius: 14px;
+      padding: clamp(10px, 1.05vw, 15px) clamp(16px, 1.7vw, 24px);
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+    }
+    .tech-label {
+      flex-shrink: 0;
+      background: var(--accent-2);
+      color: #070b14;
+      font-weight: 800;
+      font-size: clamp(16px, 1.38vw, 20px);
+      padding: 4px 14px;
+      border-radius: 9px;
+      white-space: nowrap;
+    }
+    .tech-content {
+      font-size: clamp(17px, 1.45vw, 21.5px);
+      line-height: 1.42;
+      color: #f8fafc;
+    }
+    .tech-content strong { color: #e9d5ff; }
+
+    .flow-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .flow-step {
+      flex: 1;
+      background: rgba(15, 23, 42, 0.94);
+      border: 2.5px solid var(--border-strong);
+      border-radius: 14px;
+      padding: clamp(12px, 1.25vw, 18px) 10px;
+      text-align: center;
+      font-size: clamp(18px, 1.58vw, 23px);
+      font-weight: 800;
+      color: var(--text-main);
+    }
+    .flow-arrow {
+      font-size: clamp(24px, 2.2vw, 34px);
+      color: var(--accent);
+      font-weight: 800;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: clamp(17px, 1.42vw, 22px);
+      font-weight: 800;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1.5px solid rgba(56, 189, 248, 0.5);
+      color: #e0f2fe;
+    }
+
+    .url-box {
+      font-family: var(--font-mono);
+      font-size: clamp(17px, 1.5vw, 23px);
+      font-weight: 700;
+      color: #7dd3fc;
+      background: rgba(15, 23, 42, 0.94);
+      border: 2.5px solid var(--accent);
+      border-radius: 12px;
+      padding: 12px 20px;
+      text-align: center;
+      word-break: break-all;
+    }
+
+    .note-warn {
+      font-size: clamp(17px, 1.44vw, 21.5px);
+      color: #fef3c7;
+      background: rgba(251, 191, 36, 0.13);
+      border: 1.5px solid rgba(251, 191, 36, 0.5);
+      border-radius: 12px;
+      padding: 10px 16px;
+      line-height: 1.4;
+    }
+
+    /* Schema Image Slide */
+    .schema-frame {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(7, 11, 20, 0.72);
+      border: 2px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 8px;
+      overflow: hidden;
+    }
+    .schema-frame img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      border-radius: 10px;
+    }
+
+    .controls {
+      width: min(98vw, calc(91vh * 16 / 9));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 8px;
+      padding: 0 6px;
+      color: var(--text-muted);
+      font-size: 16px;
+      user-select: none;
+    }
+    .nav-btns { display: flex; align-items: center; gap: 12px; }
+    .right-controls { display: flex; align-items: center; gap: 14px; }
+    .btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 20px;
+      font-size: 16px;
+      font-weight: 800;
+      font-family: var(--font-sans);
+      cursor: pointer;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(56, 189, 248, 0.2); }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn-fs {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+    }
+    .counter { font-family: var(--font-mono); font-size: 19px; font-weight: 800; color: var(--text-main); min-width: 88px; text-align: center; }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+    <div class="stage-wrapper">
+      <div class="deck" id="deck">
+
+        <!-- 1. 封面 -->
+        <section class="slide active">
+          <div>
+            <div class="kicker">專案介紹簡報 ・ 1228-V2</div>
+            <h1 class="hero-title">臺北市住宅交易行情與<br />生活機能分析系統</h1>
+          </div>
+          <div class="body-area">
+            <div class="lead">
+              把臺北市三個區的房價、人口、學校、公園綠地、捷運公車資料，整理成一個可以查詢、看地圖、還能問 AI 的網站。
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:12px;">
+              <span class="badge">大安區 ・ 中山區 ・ 內湖區</span>
+              <span class="badge">2023–2026 年資料</span>
+              <span class="badge">Demo 日期：2026-12-28</span>
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>單一網頁整合</strong>：把原本散落在各處的資料收進同一個網站介面。｜<strong>前後端分離</strong>：畫面與查資料的程式分開，維護更清楚。
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 為什麼做 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">02 ・ 專案動機</div>
+            <h2 class="slide-title">為什麼要做這個系統？</h2>
+            <div class="lead">買房看房價容易，但生活機能散在各政府網站；我們把房價和機能放一起看。</div>
+          </div>
+          <div class="body-area">
+            <div class="grid-2">
+              <div class="card amber">
+                <div class="card-title">以前的痛點</div>
+                <p class="card-text">查完房價要去別的網站看學校、人口、公園綠地和捷運公車，來回切換很花時間，也很難一眼比較三個區。</p>
+              </div>
+              <div class="card teal">
+                <div class="card-title">我們做的改變</div>
+                <p class="card-text">把 2023–2026 年大安、中山、內湖的住宅交易與生活機能全部整合到同一個網站，直接比較、查明細、問 AI。</p>
+              </div>
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>資料整合</strong>：把不同來源、不同格式的政府資料統一對齊到「大安、中山、內湖」三個區，方便一次比較。
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. 三區長什麼樣 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">03 ・ 三區數字速覽</div>
+            <h2 class="slide-title">三區長什麼樣？（共 16,334 筆交易）</h2>
+            <div class="lead">大安單價最高、中山與內湖各有特色；三區人口、學校與捷運站數一目了然。</div>
+          </div>
+          <div class="body-area">
+            <div class="grid-3">
+              <div class="card blue">
+                <div class="card-title" style="color:var(--accent);">大安區</div>
+                <div class="big-num">104.61 <span style="font-size:0.45em; color:var(--text-muted);">萬/坪</span></div>
+                <p class="card-text">人口：<strong>279,535</strong><br />學校數：<strong>137</strong><br />捷運站：<strong>10</strong></p>
+              </div>
+              <div class="card purple">
+                <div class="card-title" style="color:var(--accent-2);">中山區</div>
+                <div class="big-num">82.16 <span style="font-size:0.45em; color:var(--text-muted);">萬/坪</span></div>
+                <p class="card-text">人口：<strong>210,371</strong><br />學校數：<strong>75</strong><br />捷運站：<strong>6</strong></p>
+              </div>
+              <div class="card teal">
+                <div class="card-title" style="color:var(--accent-3);">內湖區</div>
+                <div class="big-num">70.33 <span style="font-size:0.45em; color:var(--text-muted);">萬/坪</span></div>
+                <p class="card-text">人口：<strong>265,417</strong><br />學校數：<strong>114</strong><br />捷運站：<strong>7</strong></p>
+              </div>
+            </div>
+            <div class="note-warn">
+              <strong>公車站總數：</strong>三區共約 <strong>489 站</strong>。｜<strong>重要提醒：</strong>公設數字是「<strong>地號筆數</strong>」不是設施數量，一座公園可能被切成很多筆地號。
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>統計彙總（平均、占比）</strong>：先把上萬筆原始資料算好每坪均價與各區數量，看圖表時不用每次重算。
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. 資料從哪來 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">04 ・ 資料來源</div>
+            <h2 class="slide-title">資料從哪裡來？</h2>
+            <div class="lead">全部來自官方公開資料，分成房價、生活機能、交通站點三大塊。</div>
+          </div>
+          <div class="body-area">
+            <div class="grid-3">
+              <div class="card blue">
+                <div class="card-title">內政部實價登錄</div>
+                <p class="card-text">取得臺北市的住宅交易<strong>房價</strong>紀錄。</p>
+              </div>
+              <div class="card teal">
+                <div class="card-title">臺北市開放資料</div>
+                <p class="card-text">取得<strong>人口</strong>、<strong>學校</strong>、<strong>公設（公園綠地等）</strong>資料。</p>
+              </div>
+              <div class="card purple">
+                <div class="card-title">TDX 運輸資料</div>
+                <p class="card-text">取得<strong>捷運站</strong>與<strong>公車站</strong>位置資料。</p>
+              </div>
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>爬蟲抓公開資料</strong>：寫程式自動去政府網站下載檔案，不用人工一直點。｜<strong>呼叫政府 API</strong>：透過標準接口直接向交通平台領取最新站點資料。
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. 資料清洗 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">05 ・ 資料整理</div>
+            <h2 class="slide-title">資料清洗：把雜資料變乾淨</h2>
+            <div class="lead">原始資料不能直接算平均，要先過濾雜訊、統一單位、刪掉重複紀錄。</div>
+          </div>
+          <div class="body-area">
+            <div class="card blue">
+              <ul class="simple-list">
+                <li><strong>去掉純土地和車位交易</strong>：避免拉低或拉高真正的住宅行情。</li>
+                <li><strong>只留住宅</strong>：聚焦在買房真正關心的住宅成交資料。</li>
+                <li><strong>民國年換西元年</strong>：統一日期格式，方便排序與看趨勢。</li>
+                <li><strong>平方公尺換坪</strong>：轉成臺灣買房最習慣看的「坪」。</li>
+                <li><strong>去掉重複</strong>：同一筆交易只算一次，數字才不會膨脹。</li>
+              </ul>
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>ETL（抽取、轉換、載入）</strong>：像洗菜備料，把資料抓進來、洗乾淨切齊、再放進資料庫。｜<strong>pandas</strong>：專門處理表格資料的 Python 工具，幾萬筆也能秒速過濾計算。
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. 資料庫 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">06 ・ 資料存放</div>
+            <h2 class="slide-title">資料庫：整理成 8 張表</h2>
+            <div class="lead">把洗好的資料分門別類放進 8 張表，平常查主庫，有需要自動切到雲端備援庫。</div>
+          </div>
+          <div class="body-area">
+            <div class="grid-2">
+              <div class="card blue">
+                <div class="card-title">分成五類資料</div>
+                <p class="card-text">共 <strong>8 張表</strong>，依主題拆成：<br /><strong>交易、人口、學校、公設、交通</strong>五類，找資料快又不會混在一起。</p>
+              </div>
+              <div class="card teal">
+                <div class="card-title">主庫＋雲端備援</div>
+                <div class="flow-row" style="margin-top:8px;">
+                  <div class="flow-step">主資料庫</div>
+                  <div class="flow-arrow">→</div>
+                  <div class="flow-step" style="border-color:var(--accent-3);">雲端備援庫</div>
+                </div>
+                <p class="card-text" style="margin-top:6px;">主庫連不上時自動切換，網站不會因此斷線。</p>
+              </div>
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>PostgreSQL 關聯式資料庫</strong>：把資料像 Excel 表格一樣有規矩地存起來，查詢穩定又快速。｜<strong>主庫加雲端備援庫自動切換</strong>：雙保險設計，一邊掛掉另一邊馬上接手。
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. 資料庫 Schema 設計圖 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">07 ・ 資料存放</div>
+            <h2 class="slide-title" style="font-size:clamp(28px,3vw,42px)">DB Schema 設計圖：8 張表（主要欄位）</h2>
+            <div class="lead" style="font-size:clamp(18px,1.6vw,24px)">所有表以 <strong>district</strong>（大安／中山／內湖）為共同維度串聯，沒有實體外鍵，屬分析型資料倉儲設計。</div>
+          </div>
+          <div class="body-area">
+            <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(8px,1vw,14px)"><div style="background:var(--bg-card);border:1px solid var(--border);border-top:5px solid var(--accent);border-radius:12px;padding:10px 12px;min-width:0"><div style="font-family:var(--font-mono);font-size:clamp(13px,1.05vw,16px);font-weight:800;color:#7dd3fc;word-break:break-all;line-height:1.25">taipei_house_2023_2026_clean</div><div style="font-size:clamp(13px,1vw,15px);color:var(--warn);font-weight:700;margin:2px 0 6px">住宅交易明細・內政部實價登錄・約16,334筆</div><ul style="list-style:none;font-size:clamp(13.5px,1.08vw,16.5px);line-height:1.45;color:var(--text-sub)"><li><code>transaction_id</code> 交易編號</li><li><code>district</code> 行政區</li><li><code>trade_date</code> 成交日期</li><li><code>area_ping</code> 面積(坪)</li><li><code>total_price</code> 總價(萬元)</li><li><code>price_per_ping</code> 單價(萬元/坪)</li></ul></div><div style="background:var(--bg-card);border:1px solid var(--border);border-top:5px solid var(--accent-2);border-radius:12px;padding:10px 12px;min-width:0"><div style="font-family:var(--font-mono);font-size:clamp(13px,1.05vw,16px);font-weight:800;color:#7dd3fc;word-break:break-all;line-height:1.25">district_population_2023_2026</div><div style="font-size:clamp(13px,1vw,15px);color:var(--warn);font-weight:700;margin:2px 0 6px">人口統計・Data.Taipei</div><ul style="list-style:none;font-size:clamp(13.5px,1.08vw,16.5px);line-height:1.45;color:var(--text-sub)"><li><code>district</code> 行政區</li><li><code>year</code> 年份</li><li><code>population</code> 總人口</li></ul></div><div style="background:var(--bg-card);border:1px solid var(--border);border-top:5px solid var(--accent-3);border-radius:12px;padding:10px 12px;min-width:0"><div style="font-family:var(--font-mono);font-size:clamp(13px,1.05vw,16px);font-weight:800;color:#7dd3fc;word-break:break-all;line-height:1.25">taipei_3districts_schools_detail</div><div style="font-size:clamp(13px,1vw,15px);color:var(--warn);font-weight:700;margin:2px 0 6px">學校明細・Data.Taipei</div><ul style="list-style:none;font-size:clamp(13.5px,1.08vw,16.5px);line-height:1.45;color:var(--text-sub)"><li><code>district</code> 行政區</li><li><code>school_name</code> 學校名稱</li><li><code>school_level</code> 學制</li></ul></div><div style="background:var(--bg-card);border:1px solid var(--border);border-top:5px solid var(--accent-3);border-radius:12px;padding:10px 12px;min-width:0"><div style="font-family:var(--font-mono);font-size:clamp(13px,1.05vw,16px);font-weight:800;color:#7dd3fc;word-break:break-all;line-height:1.25">district_schools_summary</div><div style="font-size:clamp(13px,1vw,15px);color:var(--warn);font-weight:700;margin:2px 0 6px">學校彙總・GROUP BY district</div><ul style="list-style:none;font-size:clamp(13.5px,1.08vw,16.5px);line-height:1.45;color:var(--text-sub)"><li><code>district</code> 行政區(PK)</li><li><code>school_count</code> 學校總數</li><li><code>…</code> 各學制數量</li></ul></div><div style="background:var(--bg-card);border:1px solid var(--border);border-top:5px solid var(--warn);border-radius:12px;padding:10px 12px;min-width:0"><div style="font-family:var(--font-mono);font-size:clamp(13px,1.05vw,16px);font-weight:800;color:#7dd3fc;word-break:break-all;line-height:1.25">taipei_3districts_facilities_detail</div><div style="font-size:clamp(13px,1vw,15px);color:var(--warn);font-weight:700;margin:2px 0 6px">公設地號明細・Data.Taipei</div><ul style="list-style:none;font-size:clamp(13.5px,1.08vw,16.5px);line-height:1.45;color:var(--text-sub)"><li><code>district</code> 行政區</li><li><code>facility_type</code> 設施類型</li><li><code>land_parcel</code> 地號</li><li><code>※</code> 筆數=地號數,非座數</li></ul></div><div style="background:var(--bg-card);border:1px solid var(--border);border-top:5px solid var(--warn);border-radius:12px;padding:10px 12px;min-width:0"><div style="font-family:var(--font-mono);font-size:clamp(13px,1.05vw,16px);font-weight:800;color:#7dd3fc;word-break:break-all;line-height:1.25">district_facilities_summary</div><div style="font-size:clamp(13px,1vw,15px);color:var(--warn);font-weight:700;margin:2px 0 6px">公設彙總・GROUP BY district</div><ul style="list-style:none;font-size:clamp(13.5px,1.08vw,16.5px);line-height:1.45;color:var(--text-sub)"><li><code>district</code> 行政區(PK)</li><li><code>facility_count</code> 地號筆數</li></ul></div><div style="background:var(--bg-card);border:1px solid var(--border);border-top:5px solid var(--success);border-radius:12px;padding:10px 12px;min-width:0"><div style="font-family:var(--font-mono);font-size:clamp(13px,1.05vw,16px);font-weight:800;color:#7dd3fc;word-break:break-all;line-height:1.25">taipei_3districts_transport_stations</div><div style="font-size:clamp(13px,1vw,15px);color:var(--warn);font-weight:700;margin:2px 0 6px">交通站點明細・TDX API</div><ul style="list-style:none;font-size:clamp(13.5px,1.08vw,16.5px);line-height:1.45;color:var(--text-sub)"><li><code>station_id</code> 站點編號</li><li><code>station_name</code> 站名</li><li><code>transport_type</code> 捷運/公車</li><li><code>district</code> 行政區(邊界判定)</li><li><code>address</code> 地址</li><li><code>lat / lon</code> 經緯度</li></ul></div><div style="background:var(--bg-card);border:1px solid var(--border);border-top:5px solid var(--success);border-radius:12px;padding:10px 12px;min-width:0"><div style="font-family:var(--font-mono);font-size:clamp(13px,1.05vw,16px);font-weight:800;color:#7dd3fc;word-break:break-all;line-height:1.25">district_transport_summary</div><div style="font-size:clamp(13px,1vw,15px);color:var(--warn);font-weight:700;margin:2px 0 6px">交通彙總・GROUP BY district</div><ul style="list-style:none;font-size:clamp(13.5px,1.08vw,16.5px);line-height:1.45;color:var(--text-sub)"><li><code>district</code> 行政區(PK)</li><li><code>mrt_station_count</code> 捷運站數</li><li><code>bus_station_count</code> 公車站數</li></ul></div></div>
+            <div style="font-size:clamp(15px,1.3vw,19px);color:#bae6fd;text-align:center;font-weight:700">明細 → 彙總：schools / facilities / transport 三組由明細表 GROUP BY district 預先計算　・　交易表與人口表為獨立事實表，以 district＋時間分析</div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content"><strong>PostgreSQL</strong> 主庫＋<strong>GCP Cloud SQL</strong> 備援，查詢失敗自動切換（failover）。彙總表預先計算，儀表板查詢不用每次掃明細。</div>
+          </div>
+        </section>
+
+        <!-- 8. 後端 API -->
+        <section class="slide">
+          <div>
+            <div class="kicker">08 ・ 中間服務層</div>
+            <h2 class="slide-title">後端 API：網站與資料庫的窗口</h2>
+            <div class="lead">網站不直接碰資料庫，中間有一層 API 負責查資料再回傳給畫面。</div>
+          </div>
+          <div class="body-area">
+            <div class="flow-row">
+              <div class="flow-step">前端網站</div>
+              <div class="flow-arrow">⇄</div>
+              <div class="flow-step" style="border-color:var(--accent-2);">後端 API<br /><span style="font-size:0.78em; color:var(--text-muted);">5 個查詢接口</span></div>
+              <div class="flow-arrow">⇄</div>
+              <div class="flow-step" style="border-color:var(--accent-3);">資料庫</div>
+            </div>
+            <div class="card blue" style="margin-top:8px;">
+              <div class="card-title">提供 5 個查詢接口</div>
+              <div style="display:flex; flex-wrap:wrap; gap:10px; margin-top:4px;">
+                <span class="badge">1. 房價</span>
+                <span class="badge">2. 趨勢</span>
+                <span class="badge">3. 區域彙總</span>
+                <span class="badge">4. 站點</span>
+                <span class="badge">5. 交易明細</span>
+              </div>
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>FastAPI</strong>：快速打造查詢窗口的 Python 工具。｜<strong>REST API</strong>：約定好的網路問答格式。｜<strong>Swagger 自動文件</strong>：自動產生說明書網頁，讓人看懂每個接口怎麼用。<br /><a href="https://house-backend-144938062384.us-east1.run.app/docs" target="_blank" style="color:var(--accent); word-break:break-all;">API 文件：https://house-backend-144938062384.us-east1.run.app/docs</a>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. API 三種角色 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">09 ・ 觀念一頁通</div>
+            <h2 class="slide-title">API 的三種角色</h2>
+            <div class="lead">把 API 想成「窗口」，在這個專案裡我們同時扮演客人、主人，還把資料餵給 AI。</div>
+          </div>
+          <div class="body-area">
+            <div class="grid-3">
+              <div class="card blue">
+                <div class="card-title">一、呼叫別人的 API</div>
+                <p class="card-text"><strong>我們是客人</strong>：去跟 TDX 要站點、請 Gemini 回答問題。</p>
+              </div>
+              <div class="card teal">
+                <div class="card-title">二、提供自己的 API</div>
+                <p class="card-text"><strong>我們是主人</strong>：用 FastAPI 開窗口給自己的前端來查資料。</p>
+              </div>
+              <div class="card purple">
+                <div class="card-title">三、塞進 AI 提問裡</div>
+                <p class="card-text">先把真實資料放進提問中，讓 AI <strong>照著資料回答</strong>。</p>
+              </div>
+            </div>
+            <div class="note-warn" style="text-align:center;">
+              <strong>一句話記住：API key 就是「身分證兼帳單」</strong> — 誰拿出自己的鑰匙，就記在誰的帳上。
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>API Key（金鑰）</strong>：呼叫外部服務時用來證明「我是誰」的通行證。｜<strong>角色分工</strong>：把外部服務與自家服務切分清楚，網站邏輯更單純。
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. 前端四個分頁 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">10 ・ 使用者介面</div>
+            <h2 class="slide-title">前端四個分頁</h2>
+            <div class="lead">打開網站就是四個分頁，從看大趨勢、找交通、查明細到問 AI 一次搞定。</div>
+          </div>
+          <div class="body-area">
+            <div class="grid-2">
+              <div class="card blue">
+                <div class="card-title">1. 數據儀表板</div>
+                <p class="card-text">用圖表直接比較三區房價、趨勢與生活機能數字。</p>
+              </div>
+              <div class="card teal">
+                <div class="card-title">2. 地圖</div>
+                <p class="card-text">標出捷運站與公車站點，看清楚三區交通分布。</p>
+              </div>
+              <div class="card purple">
+                <div class="card-title">3. 交易明細查詢</div>
+                <p class="card-text">自己設定條件翻看一筆一筆的住宅交易紀錄。</p>
+              </div>
+              <div class="card amber">
+                <div class="card-title">4. AI 房市顧問</div>
+                <p class="card-text">輸入自己的提問，讓 AI 依照系統裡的數據幫你分析。</p>
+              </div>
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>Streamlit</strong>：用 Python 就能快速做出互動網頁的工具。｜<strong>Plotly 圖表</strong>：會動的互動圖表，滑鼠移上去就能看到詳細數字。
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. AI 房市顧問 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">11 ・ AI 輔助解讀</div>
+            <h2 class="slide-title">AI 房市顧問：不亂編，照數字講</h2>
+            <div class="lead">發問前系統先把最新房價統計塞進提問裡，讓 AI 照著真實數字回答。</div>
+          </div>
+          <div class="body-area">
+            <div class="grid-2">
+              <div class="card purple">
+                <div class="card-title">自帶 Gemini API Key</div>
+                <p class="card-text">使用者自己帶入 Gemini API Key，而且<strong>只存在自己的瀏覽器工作階段</strong>，不會存進資料庫。</p>
+              </div>
+              <div class="card blue">
+                <div class="card-title">先給資料再回答</div>
+                <div class="flow-row" style="margin-top:8px;">
+                  <div class="flow-step">抓最新統計</div>
+                  <div class="flow-arrow">→</div>
+                  <div class="flow-step" style="border-color:var(--accent-2);">塞進提問</div>
+                  <div class="flow-arrow">→</div>
+                  <div class="flow-step" style="border-color:var(--success);">照數據回答</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>LLM API 串接</strong>：把大型語言模型接進網站當小幫手。｜<strong>BYOK 自帶金鑰</strong>：讓使用者帶自己的鑰匙，用完即走。｜<strong>上下文注入</strong>：提問前先把正確資料遞給 AI，避免它亂猜。
+            </div>
+          </div>
+        </section>
+
+        <!-- 12. 上雲部署 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">12 ・ 自動化與上線</div>
+            <h2 class="slide-title">上雲部署：全自動更新與維運</h2>
+            <div class="lead">網站放在 Google Cloud，程式推上 GitHub 就自動更新；每週三凌晨 3 點自動抓新資料。</div>
+          </div>
+          <div class="body-area">
+            <div class="grid-2">
+              <div class="card blue">
+                <div class="card-title">自動更新網站</div>
+                <p class="card-text">只要把程式推上 GitHub，系統就自動打包並重新上線，<strong>Demo 只要丟一個網址</strong>就能打開。</p>
+              </div>
+              <div class="card teal">
+                <div class="card-title">定時抓新資料</div>
+                <p class="card-text">爬蟲設定在<strong>每週三凌晨 3 點</strong>自動啟動，不用半夜起來手動更新資料。</p>
+              </div>
+            </div>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>Cloud Run</strong>：雲端跑網站的地方。｜<strong>Cloud Build（CI/CD）</strong>：像自動工廠，交出新程式就更新網站。｜<strong>Cloud Scheduler</strong>：雲端鬧鐘，每週三凌晨 3 點叫爬蟲起床。｜<strong>Secret Manager</strong>：雲端保險箱管密鑰。
+            </div>
+          </div>
+        </section>
+
+        <!-- 13. 限制與 Demo 流程 -->
+        <section class="slide">
+          <div>
+            <div class="kicker">13 ・ 實機展示與已知限制</div>
+            <h2 class="slide-title">限制與 Demo 流程</h2>
+            <div class="lead">開網址就能完整走一遍：看儀表板 → 看地圖 → 查明細 → 問 AI。</div>
+          </div>
+          <div class="body-area">
+            <div class="card amber" style="padding:12px 18px;">
+              <div class="card-title" style="font-size:clamp(19px,1.65vw,25px);">目前已知限制</div>
+              <p class="card-text">1. 交易資料沒有座標，所以<strong>地圖只畫捷運與公車站點</strong>。 2. 交易明細目前<strong>還不能搜路名</strong>。</p>
+            </div>
+            <div class="flow-row">
+              <div class="flow-step">1. 開網址</div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step">2. 看儀表板</div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step">3. 看地圖</div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step">4. 查明細</div>
+              <div class="flow-arrow">→</div>
+              <div class="flow-step" style="border-color:var(--accent-2);">5. 問 AI</div>
+            </div>
+            <a class="url-box" href="https://house-frontend-144938062384.us-east1.run.app" target="_blank" style="display:block; text-decoration:none; cursor:pointer;">https://house-frontend-144938062384.us-east1.run.app</a>
+          </div>
+          <div class="tech-box">
+            <span class="tech-label">關鍵技術</span>
+            <div class="tech-content">
+              <strong>公開雲端網址</strong>：不用在電腦裝任何程式，打開瀏覽器就能展示。｜<strong>端到端串聯</strong>：從抓資料、存資料到 AI 回答，全程自動跑通。
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <footer class="controls">
+      <div class="nav-btns">
+        <button class="btn" id="prevBtn" type="button">← 上一頁</button>
+        <div class="counter" id="counter">01 / 13</div>
+        <button class="btn" id="nextBtn" type="button">下一頁 →</button>
+      </div>
+      <div class="right-controls">
+        <span>左右鍵 / 空白鍵 / 點擊換頁 ・ <strong>F</strong> 全螢幕</span>
+        <button class="btn btn-fs" id="fsBtn" type="button" aria-label="切換全螢幕">⛶ 全螢幕</button>
+      </div>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const app = document.getElementById('app');
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const total = slides.length;
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const fsBtn = document.getElementById('fsBtn');
+      const counter = document.getElementById('counter');
+      const progressFill = document.getElementById('progressFill');
+      const deck = document.getElementById('deck');
+      let current = 0;
+
+      const pad = (n) => String(n).padStart(2, '0');
+
+      function render() {
+        slides.forEach((s, i) => {
+          s.classList.remove('active', 'prev');
+          if (i === current) s.classList.add('active');
+          else if (i < current) s.classList.add('prev');
+        });
+        counter.textContent = `${pad(current + 1)} / ${pad(total)}`;
+        progressFill.style.width = `${((current + 1) / total) * 100}%`;
+        prevBtn.disabled = current === 0;
+        nextBtn.disabled = current === total - 1;
+      }
+
+      function go(i) {
+        if (i < 0 || i >= total) return;
+        current = i;
+        render();
+      }
+
+      function toggleFullscreen() {
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (!fsEl) {
+          if (app.requestFullscreen) app.requestFullscreen();
+          else if (app.webkitRequestFullscreen) app.webkitRequestFullscreen();
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen();
+          else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        }
+      }
+
+      function updateFsButton() {
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        fsBtn.textContent = isFs ? '✕ 退出全螢幕' : '⛶ 全螢幕';
+      }
+
+      prevBtn.addEventListener('click', (e) => { e.stopPropagation(); go(current - 1); });
+      nextBtn.addEventListener('click', (e) => { e.stopPropagation(); go(current + 1); });
+      fsBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleFullscreen(); });
+
+      document.addEventListener('fullscreenchange', updateFsButton);
+      document.addEventListener('webkitfullscreenchange', updateFsButton);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(current + 1); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); go(current - 1); }
+        else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFullscreen(); }
+      });
+
+      deck.addEventListener('click', (e) => {
+        const sel = window.getSelection();
+        if (sel && sel.toString().length > 0) return;
+        const rect = deck.getBoundingClientRect();
+        if (e.clientX - rect.left < rect.width * 0.3) go(current - 1);
+        else go(current + 1);
+      });
+
+      render();
+      updateFsButton();
+    })();
+  </script>
+</body>
+</html>
