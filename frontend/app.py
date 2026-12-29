@@ -36,7 +36,7 @@ def render_app():
                     "--host",
                     "127.0.0.1",
                     "--port",
-                    "8000",
+                    "8020",
                 ],
                 cwd=BACKEND_DIR,
             )
@@ -79,15 +79,15 @@ elif __name__ == "__main__":
             "--host",
             "127.0.0.1",
             "--port",
-            "8000",
+            "8020",
         ],
         cwd=BACKEND_DIR,
     )
     time.sleep(2)  # 等待 FastAPI 初始化完成
 
     # 自動開啟 API 互動文件分頁（內含 /house/price、/house/trend、/house/area 三支完整欄位）
-    print("📖 正在開啟 FastAPI 互動文件 (http://127.0.0.1:8000/docs)...")
-    webbrowser.open("http://127.0.0.1:8000/docs")
+    print("📖 正在開啟 FastAPI 互動文件 (http://127.0.0.1:8020/docs)...")
+    webbrowser.open("http://127.0.0.1:8020/docs")
 
     # 如果你想直接彈出三支原始 JSON 網址，也可把下面三行取消註解：
     # webbrowser.open("http://127.0.0.1:8000/house/price")
