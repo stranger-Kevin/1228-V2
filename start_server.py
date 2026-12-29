@@ -1,5 +1,18 @@
-import os, socket, subprocess, sys, time, pathlib
+import os, socket, subprocess, sys, time, pathlib, webbrowser
 root = pathlib.Path(__file__).resolve().parent
+
+URLS = [
+    "http://127.0.0.1:8888/taipei-house/",
+    "https://dv109.pair.tw/taipei-house/",
+    "http://127.0.0.1:8020/docs",
+    "https://dv109.pair.tw/taipei-house-api/docs",
+]
+LABELS = ["內網前端", "外網前端", "內網API", "外網API"]
+
+def show_urls():
+    for label, url in zip(LABELS, URLS):
+        print(f"{label}: {url}")
+        webbrowser.open(url)
 
 def port_open(port):
     with socket.socket() as sock:
@@ -7,7 +20,8 @@ def port_open(port):
         return sock.connect_ex(("127.0.0.1", port)) == 0
 
 if port_open(8020) and port_open(8888):
-    print("already running: http://dv109.pair.tw:8888")
+    print("already running")
+    show_urls()
 else:
     log_dir = root / "logs"
     log_dir.mkdir(exist_ok=True)
@@ -27,8 +41,6 @@ else:
         env=env, stdout=web_log, stderr=subprocess.STDOUT, start_new_session=True)
     (root / ".web.pid").write_text(str(web.pid))
     print("resident started")
-    print("內網前端: http://127.0.0.1:8888/taipei-house/")
-    print("外網前端: https://dv109.pair.tw/taipei-house/")
-    print("內網API:  http://127.0.0.1:8020/docs")
-    print("外網API:  https://dv109.pair.tw/taipei-house-api/docs")
+    time.sleep(4)
+    show_urls()
     print("stop: python stop_server.py")
