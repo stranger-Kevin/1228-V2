@@ -13,7 +13,7 @@ WEB_PORT = 8888
 URLS = [
     ("內網前端", "http://127.0.0.1:8888/taipei-house/"),
     ("外網前端", "https://dv109.pair.tw/taipei-house/"),
-    ("內網API", "http://127.0.0.1:8020/docs"),
+    ("內網API", "http://127.0.0.1/taipei-house-api/docs"),
     ("外網API", "https://dv109.pair.tw/taipei-house-api/docs"),
 ]
 
