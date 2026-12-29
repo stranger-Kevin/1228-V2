@@ -16,14 +16,14 @@ else:
     env.setdefault("API_BASE_URL", "http://127.0.0.1:8020")
     api_log = open(log_dir / "api.log", "ab")
     api = subprocess.Popen(
-        [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8020"],
+        [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8020", "--root-path", "/taipei-house-api"],
         cwd=root / "backend", stdout=api_log, stderr=subprocess.STDOUT, start_new_session=True)
     (root / ".api.pid").write_text(str(api.pid))
     time.sleep(3)
     web_log = open(log_dir / "web.log", "ab")
     web = subprocess.Popen(
         [sys.executable, "-m", "streamlit", "run", str(root / "frontend" / "app.py"),
-         "--server.port", "8510", "--server.address", "0.0.0.0", "--server.headless", "true"],
+         "--server.port", "8510", "--server.address", "0.0.0.0", "--server.headless", "true", "--server.baseUrlPath", "taipei-house"],
         env=env, stdout=web_log, stderr=subprocess.STDOUT, start_new_session=True)
     (root / ".web.pid").write_text(str(web.pid))
     print("resident started")
