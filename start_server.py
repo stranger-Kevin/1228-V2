@@ -23,7 +23,7 @@ else:
     web_log = open(log_dir / "web.log", "ab")
     web = subprocess.Popen(
         [sys.executable, "-m", "streamlit", "run", str(root / "frontend" / "app.py"),
-         "--server.port", "8888", "--server.address", "0.0.0.0", "--server.headless", "true", "--server.baseUrlPath", "taipei-house"],
+         "--server.port", "8888", "--server.address", "0.0.0.0", "--server.headless", "true", "--server.baseUrlPath", "taipei-house", "--server.enableCORS", "false", "--server.enableXsrfProtection", "false"],
         env=env, stdout=web_log, stderr=subprocess.STDOUT, start_new_session=True)
     (root / ".web.pid").write_text(str(web.pid))
     print("resident started")
