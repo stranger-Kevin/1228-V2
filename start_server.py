@@ -6,8 +6,8 @@ def port_open(port):
         sock.settimeout(0.5)
         return sock.connect_ex(("127.0.0.1", port)) == 0
 
-if port_open(8020) and port_open(8510):
-    print("already running: http://dv109.pair.tw:8510")
+if port_open(8020) and port_open(8888):
+    print("already running: http://dv109.pair.tw:8888")
 else:
     log_dir = root / "logs"
     log_dir.mkdir(exist_ok=True)
@@ -23,10 +23,10 @@ else:
     web_log = open(log_dir / "web.log", "ab")
     web = subprocess.Popen(
         [sys.executable, "-m", "streamlit", "run", str(root / "frontend" / "app.py"),
-         "--server.port", "8510", "--server.address", "0.0.0.0", "--server.headless", "true", "--server.baseUrlPath", "taipei-house"],
+         "--server.port", "8888", "--server.address", "0.0.0.0", "--server.headless", "true", "--server.baseUrlPath", "taipei-house"],
         env=env, stdout=web_log, stderr=subprocess.STDOUT, start_new_session=True)
     (root / ".web.pid").write_text(str(web.pid))
     print("resident started")
-    print("web: http://dv109.pair.tw:8510")
+    print("web: http://dv109.pair.tw:8888")
     print("api: http://127.0.0.1:8020/docs")
     print("stop: python stop_server.py")
